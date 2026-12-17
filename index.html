@@ -19,19 +19,16 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.FirebaseBridge = {
             enabled: false,
             permissionDenied: false,
             lastError: '',
-            db: null,
             auth: null,
             user: null,
             initPromise: null,
-            unsubCuti: null,
-            unsubSettings: null,
-            unsubUsers: null,
+            pollTimer: null,
+            projectId: "e-cuti-kpknl-pekanbaru",
             appId: typeof __app_id !== 'undefined' ? __app_id : 'e-cuti-kpknl-pekanbaru',
 
             async init() {
@@ -56,67 +53,54 @@
                         ? JSON.parse(__firebase_config)
                         : defaultFirebaseConfig;
 
-                    setLogLevel('error');
+                    this.projectId = firebaseConfig.projectId || "e-cuti-kpknl-pekanbaru";
 
                     const app = initializeApp(firebaseConfig);
                     this.auth = getAuth(app);
-                    this.db = initializeFirestore(app, {
-                        experimentalAutoDetectLongPolling: true
-                    });
 
-                    // Gunakan sesi Auth yang sudah tersimpan di browser jika tersedia agar instan tanpa login ulang
+                    // Gunakan sesi Auth yang tersimpan di browser jika ada
                     await new Promise((resolve) => {
                         let settled = false;
-                        const done = () => {
-                            if (!settled) {
-                                settled = true;
-                                resolve();
-                            }
-                        };
-                        const unsubAuth = this.auth.onAuthStateChanged((u) => {
-                            unsubAuth();
-                            done();
-                        });
-                        setTimeout(done, 1500);
+                        const done = () => { if (!settled) { settled = true; resolve(); } };
+                        const unsubAuth = this.auth.onAuthStateChanged(() => { unsubAuth(); done(); });
+                        setTimeout(done, 1200);
                     });
 
                     if (!this.auth.currentUser) {
                         const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
                             ? signInWithCustomToken(this.auth, __initial_auth_token)
                             : signInAnonymously(this.auth);
-
                         const authTimeout = new Promise((_, reject) =>
-                            setTimeout(() => reject(new Error('auth-timeout')), 12000)
+                            setTimeout(() => reject(new Error('auth-timeout')), 10000)
                         );
-
                         await Promise.race([authPromise, authTimeout]);
                     }
 
                     this.user = this.auth.currentUser;
-                    if (!this.user) {
-                        throw new Error('auth-no-user');
-                    }
+                    if (!this.user) throw new Error('auth-no-user');
 
                     this.enabled = true;
                     this.permissionDenied = false;
                     this.lastError = '';
 
-                    // Langsung pasang listener real-time (mengambil data awal + update otomatis secara instan)
-                    this.subscribeCuti();
-                    this.subscribeSettings();
-                    this.subscribeUsers();
+                    // Langsung ambil data awal via HTTPS REST API (anti blokir WebChannel jaringan kantor)
+                    await this.initialSyncFetch();
 
-                    // Otomatis unggah data lokal yang tertunda jika Cloud baru saja aktif
+                    if (this.permissionDenied) {
+                        return false;
+                    }
+
+                    // Otomatis unggah data lokal yang tertunda ke Cloud
                     if (typeof window.syncLocalFallbackToCloud === 'function') {
-                        window.syncLocalFallbackToCloud();
+                        await window.syncLocalFallbackToCloud();
                     }
 
-                    if (!this.permissionDenied && this.enabled) {
-                        window.dispatchEvent(new CustomEvent('storage-ready', {
-                            detail: { mode: 'cloud', status: 'realtime' }
-                        }));
-                    }
-                    return this.enabled;
+                    this.startPolling();
+
+                    window.dispatchEvent(new CustomEvent('storage-ready', {
+                        detail: { mode: 'cloud', status: 'https-sync' }
+                    }));
+                    return true;
                 } catch (err) {
                     this.enabled = false;
                     this.initPromise = null;
@@ -129,89 +113,79 @@
                 }
             },
 
+            startPolling() {
+                if (this.pollTimer) clearInterval(this.pollTimer);
+                this.pollTimer = setInterval(() => {
+                    if (this.enabled && this.user && !document.hidden) {
+                        this.initialSyncFetch(true);
+                    }
+                }, 5000);
+            },
+
             async ensureConnected() {
-                if (this.enabled && this.user) return true;
+                if (this.enabled && this.user && !this.permissionDenied) return true;
                 this.initPromise = null;
                 return await this.init();
             },
 
-            async initialSyncFetch() {
-                if (!this.enabled || !this.user) return;
-                try {
-                    const settingsRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
-                    const usersRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna');
-                    const cutiRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti');
-
-                    const [settingsRes, usersRes, cutiRes] = await Promise.allSettled([
-                        getDoc(settingsRef),
-                        getDocs(usersRef),
-                        getDocs(cutiRef)
-                    ]);
-
-                    const firstRejected = [settingsRes, usersRes, cutiRes].find(r => r.status === 'rejected');
-                    if (firstRejected && (firstRejected.reason?.code === 'permission-denied' || String(firstRejected.reason?.message || '').includes('permission'))) {
-                        this.handleFirestoreDisconnect(firstRejected.reason);
-                        return;
-                    }
-
-                    if (settingsRes.status === 'fulfilled' && settingsRes.value.exists() && typeof window.handleCloudSettingsUpdate === 'function') {
-                        window.handleCloudSettingsUpdate(settingsRes.value.data());
-                    }
-
-                    if (usersRes.status === 'fulfilled' && typeof window.handleCloudUsersUpdate === 'function') {
-                        const users = [];
-                        usersRes.value.forEach((docSnap) => {
-                            users.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        users.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
-                        window.handleCloudUsersUpdate(users, true);
-                    }
-
-                    if (cutiRes.status === 'fulfilled' && typeof window.handleCloudCutiUpdate === 'function') {
-                        const items = [];
-                        cutiRes.value.forEach((docSnap) => {
-                            items.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-                        window.handleCloudCutiUpdate(items, true);
-                    }
-                } catch (err) {
-                    console.error('[FirebaseBridge.initialSyncFetch]', err);
-                    this.handleFirestoreDisconnect(err);
+            toFirestoreValue(val) {
+                if (val === null || val === undefined) return { nullValue: null };
+                if (typeof val === 'boolean') return { booleanValue: val };
+                if (typeof val === 'number') {
+                    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
                 }
+                if (typeof val === 'string') return { stringValue: val };
+                if (Array.isArray(val)) {
+                    return { arrayValue: { values: val.map(v => this.toFirestoreValue(v)) } };
+                }
+                if (typeof val === 'object') {
+                    const fields = {};
+                    for (const [k, v] of Object.entries(val)) {
+                        fields[k] = this.toFirestoreValue(v);
+                    }
+                    return { mapValue: { fields } };
+                }
+                return { stringValue: String(val) };
+            },
+
+            fromFirestoreValue(v) {
+                if (!v) return null;
+                if ('nullValue' in v) return null;
+                if ('booleanValue' in v) return v.booleanValue;
+                if ('integerValue' in v) return Number(v.integerValue);
+                if ('doubleValue' in v) return Number(v.doubleValue);
+                if ('stringValue' in v) return v.stringValue;
+                if ('arrayValue' in v) return (v.arrayValue.values || []).map(item => this.fromFirestoreValue(item));
+                if ('mapValue' in v) {
+                    const obj = {};
+                    for (const [k, val] of Object.entries(v.mapValue.fields || {})) {
+                        obj[k] = this.fromFirestoreValue(val);
+                    }
+                    return obj;
+                }
+                return null;
+            },
+
+            parseFirestoreDoc(docItem) {
+                const parts = docItem.name.split('/');
+                const id = parts[parts.length - 1];
+                const parsed = { id };
+                for (const [k, val] of Object.entries(docItem.fields || {})) {
+                    parsed[k] = this.fromFirestoreValue(val);
+                }
+                return parsed;
             },
 
             async restSetDoc(collectionName, docId, dataObj) {
                 if (!this.user) return false;
                 try {
                     const token = await this.user.getIdToken();
-                    const projectId = "e-cuti-kpknl-pekanbaru";
                     const docPath = `artifacts/${this.appId}/public/data/${collectionName}/${docId}`;
-                    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${docPath}`;
-
-                    const toFirestoreValue = (val) => {
-                        if (val === null || val === undefined) return { nullValue: null };
-                        if (typeof val === 'boolean') return { booleanValue: val };
-                        if (typeof val === 'number') {
-                            return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
-                        }
-                        if (typeof val === 'string') return { stringValue: val };
-                        if (Array.isArray(val)) {
-                            return { arrayValue: { values: val.map(toFirestoreValue) } };
-                        }
-                        if (typeof val === 'object') {
-                            const fields = {};
-                            for (const [k, v] of Object.entries(val)) {
-                                fields[k] = toFirestoreValue(v);
-                            }
-                            return { mapValue: { fields } };
-                        }
-                        return { stringValue: String(val) };
-                    };
+                    const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${docPath}`;
 
                     const fields = {};
                     for (const [k, v] of Object.entries(dataObj)) {
-                        fields[k] = toFirestoreValue(v);
+                        fields[k] = this.toFirestoreValue(v);
                     }
 
                     const res = await fetch(url, {
@@ -225,8 +199,12 @@
 
                     if (!res.ok) {
                         const errJson = await res.json().catch(() => ({}));
-                        const msg = errJson?.error?.message || `HTTP-${res.status}`;
-                        throw new Error(msg);
+                        const statusStr = errJson?.error?.status || `HTTP-${res.status}`;
+                        const msg = errJson?.error?.message || statusStr;
+                        if (res.status === 403 || statusStr === 'PERMISSION_DENIED') {
+                            this.handleFirestoreDisconnect({ code: 'permission-denied', message: msg });
+                        }
+                        throw new Error(`${statusStr}: ${msg}`);
                     }
                     this.lastError = '';
                     return true;
@@ -237,117 +215,118 @@
                 }
             },
 
-            async restGetCollection(collectionName) {
-                if (!this.user) return null;
+            async restGetDoc(collectionName, docId) {
+                if (!this.user) return { ok: false, data: null };
                 try {
                     const token = await this.user.getIdToken();
-                    const projectId = "e-cuti-kpknl-pekanbaru";
-                    const parentPath = `artifacts/${this.appId}/public/data`;
-                    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${parentPath}/${collectionName}?pageSize=300`;
+                    const docPath = `artifacts/${this.appId}/public/data/${collectionName}/${docId}`;
+                    const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${docPath}`;
 
                     const res = await fetch(url, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
-                    if (!res.ok) return null;
+                    if (res.status === 404) return { ok: true, data: null };
+                    if (!res.ok) {
+                        if (res.status === 403) {
+                            this.handleFirestoreDisconnect({ code: 'permission-denied', message: 'HTTP 403' });
+                        }
+                        return { ok: false, data: null };
+                    }
                     const json = await res.json();
-                    if (!json.documents) return [];
+                    return { ok: true, data: this.parseFirestoreDoc(json) };
+                } catch (e) {
+                    console.error('[FirebaseBridge.restGetDoc]', e);
+                    return { ok: false, data: null };
+                }
+            },
 
-                    const fromFirestoreValue = (v) => {
-                        if (!v) return null;
-                        if ('nullValue' in v) return null;
-                        if ('booleanValue' in v) return v.booleanValue;
-                        if ('integerValue' in v) return Number(v.integerValue);
-                        if ('doubleValue' in v) return Number(v.doubleValue);
-                        if ('stringValue' in v) return v.stringValue;
-                        if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFirestoreValue);
-                        if ('mapValue' in v) {
-                            const obj = {};
-                            for (const [k, val] of Object.entries(v.mapValue.fields || {})) {
-                                obj[k] = fromFirestoreValue(val);
-                            }
-                            return obj;
-                        }
-                        return null;
-                    };
+            async restGetCollection(collectionName) {
+                if (!this.user) return { ok: false, items: [] };
+                try {
+                    const token = await this.user.getIdToken();
+                    const parentPath = `artifacts/${this.appId}/public/data`;
+                    const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${parentPath}/${collectionName}?pageSize=300`;
 
-                    return json.documents.map(docItem => {
-                        const parts = docItem.name.split('/');
-                        const id = parts[parts.length - 1];
-                        const parsed = { id };
-                        for (const [k, val] of Object.entries(docItem.fields || {})) {
-                            parsed[k] = fromFirestoreValue(val);
-                        }
-                        return parsed;
+                    const res = await fetch(url, {
+                        headers: { 'Authorization': `Bearer ${token}` }
                     });
+                    if (res.status === 404) return { ok: true, items: [] };
+                    if (!res.ok) {
+                        if (res.status === 403) {
+                            this.handleFirestoreDisconnect({ code: 'permission-denied', message: 'HTTP 403' });
+                        }
+                        return { ok: false, items: [] };
+                    }
+                    const json = await res.json();
+                    const items = (json.documents || []).map(d => this.parseFirestoreDoc(d));
+                    return { ok: true, items };
                 } catch (e) {
                     console.error('[FirebaseBridge.restGetCollection]', e);
-                    return null;
+                    return { ok: false, items: [] };
+                }
+            },
+
+            async restDeleteDoc(collectionName, docId) {
+                if (!this.user) return false;
+                try {
+                    const token = await this.user.getIdToken();
+                    const docPath = `artifacts/${this.appId}/public/data/${collectionName}/${docId}`;
+                    const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${docPath}`;
+
+                    const res = await fetch(url, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    return res.ok || res.status === 404;
+                } catch (e) {
+                    console.error('[FirebaseBridge.restDeleteDoc]', e);
+                    return false;
+                }
+            },
+
+            async initialSyncFetch(silent = false) {
+                if (!this.user) return;
+                try {
+                    const [settingsRes, usersRes, cutiRes] = await Promise.all([
+                        this.restGetDoc('pengaturan_instansi', 'utama'),
+                        this.restGetCollection('akun_pengguna'),
+                        this.restGetCollection('pengajuan_cuti')
+                    ]);
+
+                    if (settingsRes.ok && settingsRes.data && typeof window.handleCloudSettingsUpdate === 'function') {
+                        window.handleCloudSettingsUpdate(settingsRes.data);
+                    }
+
+                    if (usersRes.ok && typeof window.handleCloudUsersUpdate === 'function') {
+                        const users = [...usersRes.items].sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
+                        window.handleCloudUsersUpdate(users, true);
+                    }
+
+                    if (cutiRes.ok && typeof window.handleCloudCutiUpdate === 'function') {
+                        const items = [...cutiRes.items].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                        window.handleCloudCutiUpdate(items, true);
+                    }
+                } catch (err) {
+                    if (!silent) console.error('[FirebaseBridge.initialSyncFetch]', err);
                 }
             },
 
             handleFirestoreDisconnect(err) {
-                const isPermError = err && (err.code === 'permission-denied' || String(err.message || '').includes('permission'));
+                const isPermError = err && (err.code === 'permission-denied' || String(err.message || '').includes('permission') || String(err.message || '').includes('PERMISSION_DENIED'));
                 if (isPermError) {
                     this.permissionDenied = true;
                 }
                 this.lastError = err?.code || err?.message || (isPermError ? 'permission-denied' : 'disconnected');
-                if (this.enabled || isPermError) {
-                    this.enabled = false;
-                    this.initPromise = null;
-                    window.dispatchEvent(new CustomEvent('storage-ready', {
-                        detail: { mode: 'local', reason: this.lastError }
-                    }));
-                }
+                this.enabled = false;
+                this.initPromise = null;
+                window.dispatchEvent(new CustomEvent('storage-ready', {
+                    detail: { mode: 'local', reason: this.lastError }
+                }));
             },
 
-            subscribeCuti() {
-                if (!this.enabled || !this.user) return;
-                if (typeof this.unsubCuti === 'function') this.unsubCuti();
-                const colRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti');
-                this.unsubCuti = onSnapshot(colRef, (snapshot) => {
-                    const items = [];
-                    snapshot.forEach((docSnap) => {
-                        items.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-                    items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-                    if (typeof window.handleCloudCutiUpdate === 'function') {
-                        window.handleCloudCutiUpdate(items, !snapshot.metadata.fromCache);
-                    }
-                }, (err) => {
-                    this.handleFirestoreDisconnect(err);
-                });
-            },
-
-            subscribeSettings() {
-                if (!this.enabled || !this.user) return;
-                if (typeof this.unsubSettings === 'function') this.unsubSettings();
-                const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
-                this.unsubSettings = onSnapshot(docRef, (docSnap) => {
-                    if (docSnap.exists() && typeof window.handleCloudSettingsUpdate === 'function') {
-                        window.handleCloudSettingsUpdate(docSnap.data());
-                    }
-                }, (err) => {
-                    this.handleFirestoreDisconnect(err);
-                });
-            },
-
-            subscribeUsers() {
-                if (!this.enabled || !this.user) return;
-                if (typeof this.unsubUsers === 'function') this.unsubUsers();
-                const colRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna');
-                this.unsubUsers = onSnapshot(colRef, (snapshot) => {
-                    const users = [];
-                    snapshot.forEach((docSnap) => {
-                        users.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-                    users.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
-                    if (typeof window.handleCloudUsersUpdate === 'function') {
-                        window.handleCloudUsersUpdate(users, !snapshot.metadata.fromCache);
-                    }
-                }, (err) => {
-                    this.handleFirestoreDisconnect(err);
-                });
-            },
+            subscribeCuti() { this.startPolling(); },
+            subscribeSettings() { this.startPolling(); },
+            subscribeUsers() { this.startPolling(); },
 
             async saveCuti(entry) {
                 const connected = await this.ensureConnected();
@@ -355,53 +334,20 @@
                     this.lastError = this.lastError || 'auth-not-connected';
                     return false;
                 }
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', entry.id);
-                    const writePromise = setDoc(docRef, entry, { merge: true });
-                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout')), 4500));
-                    await Promise.race([writePromise, timeoutPromise]);
-                    this.lastError = '';
-                    return true;
-                } catch (e) {
-                    console.warn('[FirebaseBridge.saveCuti] SDK fallback to REST:', e?.message);
-                    const restOk = await this.restSetDoc('pengajuan_cuti', entry.id, entry);
-                    if (restOk) {
-                        this.enabled = true;
-                        window.dispatchEvent(new CustomEvent('storage-ready', { detail: { mode: 'cloud', status: 'rest' } }));
-                        return true;
-                    }
-                    this.handleFirestoreDisconnect(e);
-                    return false;
-                }
+                return await this.restSetDoc('pengajuan_cuti', entry.id, entry);
             },
 
             async updateCuti(id, updates) {
                 const connected = await this.ensureConnected();
                 if (!connected || !this.user) return false;
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', id);
-                    const writePromise = updateDoc(docRef, updates);
-                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout')), 4500));
-                    await Promise.race([writePromise, timeoutPromise]);
-                    return true;
-                } catch (e) {
-                    const existing = (window.appState?.rekapList || []).find(x => x.id === id) || { id };
-                    return await this.restSetDoc('pengajuan_cuti', id, { ...existing, ...updates });
-                }
+                const existing = (window.appState?.rekapList || []).find(x => x.id === id) || { id };
+                return await this.restSetDoc('pengajuan_cuti', id, { ...existing, ...updates });
             },
 
             async deleteCuti(id) {
                 const connected = await this.ensureConnected();
                 if (!connected || !this.user) return false;
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', id);
-                    await deleteDoc(docRef);
-                    return true;
-                } catch (e) {
-                    console.error('[FirebaseBridge.deleteCuti]', e);
-                    this.handleFirestoreDisconnect(e);
-                    return false;
-                }
+                return await this.restDeleteDoc('pengajuan_cuti', id);
             },
 
             async saveUserAccount(userObj) {
@@ -410,38 +356,13 @@
                     this.lastError = this.lastError || 'auth-not-connected';
                     return false;
                 }
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna', userObj.id);
-                    const writePromise = setDoc(docRef, userObj, { merge: true });
-                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout')), 4500));
-                    await Promise.race([writePromise, timeoutPromise]);
-                    this.lastError = '';
-                    return true;
-                } catch (e) {
-                    console.warn('[FirebaseBridge.saveUserAccount] SDK fallback to REST:', e?.message);
-                    const restOk = await this.restSetDoc('akun_pengguna', userObj.id, userObj);
-                    if (restOk) {
-                        this.enabled = true;
-                        window.dispatchEvent(new CustomEvent('storage-ready', { detail: { mode: 'cloud', status: 'rest' } }));
-                        return true;
-                    }
-                    this.handleFirestoreDisconnect(e);
-                    return false;
-                }
+                return await this.restSetDoc('akun_pengguna', userObj.id, userObj);
             },
 
             async deleteUserAccount(id) {
                 const connected = await this.ensureConnected();
                 if (!connected || !this.user) return false;
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna', id);
-                    await deleteDoc(docRef);
-                    return true;
-                } catch (e) {
-                    console.error('[FirebaseBridge.deleteUserAccount]', e);
-                    this.handleFirestoreDisconnect(e);
-                    return false;
-                }
+                return await this.restDeleteDoc('akun_pengguna', id);
             },
 
             async saveSettings(settings) {
@@ -454,24 +375,7 @@
                     ...settings,
                     updatedAt: new Date().toISOString()
                 };
-                try {
-                    const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
-                    const writePromise = setDoc(docRef, payload, { merge: true });
-                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout')), 4500));
-                    await Promise.race([writePromise, timeoutPromise]);
-                    this.lastError = '';
-                    return true;
-                } catch (e) {
-                    console.warn('[FirebaseBridge.saveSettings] SDK fallback to REST:', e?.message);
-                    const restOk = await this.restSetDoc('pengaturan_instansi', 'utama', payload);
-                    if (restOk) {
-                        this.enabled = true;
-                        window.dispatchEvent(new CustomEvent('storage-ready', { detail: { mode: 'cloud', status: 'rest' } }));
-                        return true;
-                    }
-                    this.handleFirestoreDisconnect(e);
-                    return false;
-                }
+                return await this.restSetDoc('pengaturan_instansi', 'utama', payload);
             }
         };
 
