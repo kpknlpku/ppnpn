@@ -1816,6 +1816,10 @@
                 return;
             }
 
+            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
+                await window.FirebaseBridge.initialSyncFetch();
+            }
+
             const exists = appState.userList.find(u => (u.username || '').toLowerCase() === username);
             if (exists) {
                 showToast('Username sudah terdaftar. Silakan gunakan username lain.', 'error');
@@ -1837,7 +1841,14 @@
             appState.userList.push(newUserObj);
             saveUsersLocal();
             if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.saveUserAccount(newUserObj);
+                const ok = await window.FirebaseBridge.saveUserAccount(newUserObj);
+                if (!ok) {
+                    showToast('Gagal menyimpan ke Cloud! Periksa izin Firestore Rules.', 'error');
+                    return;
+                }
+            } else {
+                showToast('Cloud belum aktif. Akun hanya tersimpan di perangkat ini.', 'warning');
+                return;
             }
 
             document.getElementById('reg-user-nama').value = '';
@@ -1848,11 +1859,11 @@
             renderTabelUsers();
             switchLandingTab('user');
             document.getElementById('landing-user-username').value = username;
-            showToast('Pendaftaran berhasil dikirim! Menunggu persetujuan Admin/Perekap.', 'success');
+            showToast('Pendaftaran tersimpan di Cloud! Menunggu persetujuan Admin/Perekap.', 'success');
         }
 
         async function loginFromLandingUser() {
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled && appState.userList.length === 0) {
+            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
                 await window.FirebaseBridge.initialSyncFetch();
             }
 
@@ -1867,7 +1878,7 @@
             const userByUsername = appState.userList.find(u => (u.username || '').toLowerCase() === usernameInput);
             if (!userByUsername) {
                 if (notFoundAlert && notFoundText) {
-                    notFoundText.innerHTML = `Akun dengan username <strong>"@${escapeHtml(usernameInput)}"</strong> belum ada atau belum terdaftar. Silakan ajukan pendaftaran akun baru atau hubungi Admin / Perekap.`;
+                    notFoundText.innerHTML = `Akun dengan username <strong>"@${escapeHtml(usernameInput)}"</strong> belum ditemukan di Cloud. Pastikan pendaftaran sudah diajukan &amp; disetujui Admin.`;
                     notFoundAlert.classList.remove('hidden');
                 }
                 showToast(`Akun "@${usernameInput}" belum terdaftar di sistem.`, 'warning');
@@ -2090,7 +2101,11 @@
             }
         }
 
-        function loginUserAccount() {
+        async function loginUserAccount() {
+            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
+                await window.FirebaseBridge.initialSyncFetch();
+            }
+
             const usernameInput = document.getElementById('login-user-username').value.trim().toLowerCase();
             const pinInput = document.getElementById('login-user-pin').value.trim();
             const remember = document.getElementById('chk-remember-user').checked;
@@ -2164,7 +2179,11 @@
             user.pin = newPin;
             saveUsersLocal();
             if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.saveUserAccount(user);
+                const ok = await window.FirebaseBridge.saveUserAccount(user);
+                if (!ok) {
+                    showToast('Gagal menyimpan PIN baru ke Cloud! Periksa Firestore Rules.', 'error');
+                    return;
+                }
             }
             closeChangeUserPinModal();
             showToast('PIN akun Anda berhasil diperbarui.', 'success');
@@ -2261,6 +2280,10 @@
                 return;
             }
 
+            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
+                await window.FirebaseBridge.initialSyncFetch();
+            }
+
             const duplicate = appState.userList.find(u => (u.username || '').toLowerCase() === username && u.id !== existingId);
             if (duplicate) {
                 showToast('Username sudah digunakan pegawai lain.', 'error');
@@ -2285,14 +2308,22 @@
                 appState.userList.push(userObj);
             }
 
-            closeManageUserModal();
             saveUsersLocal();
-            renderTabelUsers();
-            showToast('Akun user pengguna berhasil disimpan.', 'success');
 
             if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.saveUserAccount(userObj);
+                const ok = await window.FirebaseBridge.saveUserAccount(userObj);
+                if (!ok) {
+                    showToast('Gagal menyimpan akun user ke Cloud! Periksa Firestore Rules.', 'error');
+                    return;
+                }
+            } else {
+                showToast('Cloud belum aktif. Perubahan hanya tersimpan lokal.', 'warning');
+                return;
             }
+
+            closeManageUserModal();
+            renderTabelUsers();
+            showToast('Akun user pengguna tersimpan ke Cloud.', 'success');
         }
 
         function renderTabelUsers() {
@@ -2437,11 +2468,15 @@
             user.statusAkun = 'active';
             user.updatedAt = new Date().toISOString();
             saveUsersLocal();
-            renderTabelUsers();
-            showToast(`Akun "${user.nama}" (@${user.username}) disetujui dan diaktifkan.`, 'success');
             if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.saveUserAccount(user);
+                const ok = await window.FirebaseBridge.saveUserAccount(user);
+                if (!ok) {
+                    showToast('Gagal menyetujui akun di Cloud! Periksa Firestore Rules.', 'error');
+                    return;
+                }
             }
+            renderTabelUsers();
+            showToast(`Akun "${user.nama}" (@${user.username}) disetujui & tersimpan di Cloud.`, 'success');
         }
 
         function generateDefaultNomorSurat(entry) {
