@@ -294,10 +294,11 @@
             async initialSyncFetch(silent = false) {
                 if (!this.user) return;
                 try {
-                    const [settingsRes, usersRes, cutiRes] = await Promise.all([
+                    const [settingsRes, usersRes, cutiRes, absensiRes] = await Promise.all([
                         this.restGetDoc('pengaturan_instansi', 'utama'),
                         this.restGetCollection('akun_pengguna'),
-                        this.restGetCollection('pengajuan_cuti')
+                        this.restGetCollection('pengajuan_cuti'),
+                        this.restGetCollection('absensi_harian')
                     ]);
 
                     if (settingsRes.ok && settingsRes.data && typeof window.handleCloudSettingsUpdate === 'function') {
@@ -312,6 +313,11 @@
                     if (cutiRes.ok && typeof window.handleCloudCutiUpdate === 'function') {
                         const items = [...cutiRes.items].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
                         window.handleCloudCutiUpdate(items, true);
+                    }
+
+                    if (absensiRes.ok && typeof window.handleCloudAbsensiUpdate === 'function') {
+                        const absList = [...absensiRes.items].sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+                        window.handleCloudAbsensiUpdate(absList, true);
                     }
                 } catch (err) {
                     if (!silent) console.error('[FirebaseBridge.initialSyncFetch]', err);
@@ -389,6 +395,21 @@
                     updatedAt: new Date().toISOString()
                 };
                 return await this.restSetDoc('pengaturan_instansi', 'utama', payload);
+            },
+
+            async saveAbsensi(entry) {
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) {
+                    this.lastError = this.lastError || 'auth-not-connected';
+                    return false;
+                }
+                return await this.restSetDoc('absensi_harian', entry.id, entry);
+            },
+
+            async deleteAbsensi(id) {
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
+                return await this.restDeleteDoc('absensi_harian', id);
             }
         };
 
@@ -1012,6 +1033,10 @@
 
                 <div class="bg-white rounded-2xl p-2 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3 no-print">
                     <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                        <button id="user-subtab-absensi" onclick="switchUserSubtab('absensi')" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-location-dot text-emerald-600"></i>
+                            <span>Absensi GPS (1 Km)</span>
+                        </button>
                         <button id="user-subtab-form" onclick="switchUserSubtab('form')" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-solid fa-file-circle-plus"></i>
                             <span>1. Isi Formulir Cuti</span>
@@ -1027,9 +1052,107 @@
                     </div>
                     <div class="hidden xl:flex items-center gap-2 text-xs text-slate-500 px-3">
                         <i class="fa-solid fa-qrcode text-blue-600"></i>
-                        <span>Dilengkapi Tanda Tangan Elektronik (QR Code) &amp; Kop Resmi KPKNL Pekanbaru</span>
+                        <span>Terintegrasi Absensi GPS &amp; E-Cuti KPKNL Pekanbaru</span>
                     </div>
                 </div>
+
+                <!-- Subtab 0: Absensi GPS Radius 1 Km KPKNL Pekanbaru -->
+                <section id="user-view-absensi" class="hidden max-w-3xl mx-auto space-y-4 no-print">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">Geofencing GPS &bull; KPKNL Pekanbaru</span>
+                                <h2 class="font-bold text-base sm:text-lg text-slate-900 mt-1">Presensi Kehadiran Harian (Radius Maks. <span id="absensi-radius-label">1.000</span> m)</h2>
+                                <p class="text-xs text-slate-500">Pastikan izin lokasi (GPS) aktif pada perangkat Anda. Absensi otomatis terkunci jika jarak melebihi radius kantor.</p>
+                            </div>
+                            <button type="button" onclick="cekLokasiGpsSekarang(true)" class="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 cursor-pointer shrink-0">
+                                <i class="fa-solid fa-crosshairs text-blue-600"></i> Perbarui Titik GPS
+                            </button>
+                        </div>
+
+                        <!-- Jam & Tanggal Live -->
+                        <div class="bg-gradient-to-r from-slate-900 to-blue-950 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <p id="absensi-live-date" class="text-xs text-blue-200 font-medium">-</p>
+                                <p id="absensi-live-clock" class="text-2xl sm:text-3xl font-bold font-mono tracking-wider mt-0.5">--:--:--</p>
+                                <p class="text-[11px] text-slate-300 mt-1">Titik Kantor: Jl. Jend. Sudirman No. 24, Pekanbaru</p>
+                            </div>
+                            <div id="absensi-gps-status-card" class="bg-white/10 border border-white/15 rounded-xl p-3 sm:min-w-[230px]">
+                                <div class="flex items-center gap-2 text-xs font-semibold text-amber-300" id="absensi-gps-badge">
+                                    <i class="fa-solid fa-spinner fa-spin"></i>
+                                    <span>Mendeteksi lokasi GPS...</span>
+                                </div>
+                                <p id="absensi-gps-distance-text" class="text-xs text-slate-200 mt-1">Jarak dari KPKNL Pekanbaru: -</p>
+                                <p id="absensi-gps-coords-text" class="text-[10px] font-mono text-slate-400 mt-0.5">Koordinat: -</p>
+                            </div>
+                        </div>
+
+                        <!-- Status Absensi Hari Ini -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[11px] font-semibold text-slate-500 uppercase">Absen Masuk Hari Ini</span>
+                                    <p id="absensi-today-in-time" class="text-lg font-bold text-slate-900 font-mono mt-0.5">Belum Absen</p>
+                                    <p id="absensi-today-in-meta" class="text-[11px] text-slate-500">-</p>
+                                </div>
+                                <div class="bg-emerald-100 text-emerald-700 p-2.5 rounded-xl">
+                                    <i class="fa-solid fa-right-to-bracket text-lg"></i>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[11px] font-semibold text-slate-500 uppercase">Absen Pulang Hari Ini</span>
+                                    <p id="absensi-today-out-time" class="text-lg font-bold text-slate-900 font-mono mt-0.5">Belum Absen</p>
+                                    <p id="absensi-today-out-meta" class="text-[11px] text-slate-500">-</p>
+                                </div>
+                                <div class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl">
+                                    <i class="fa-solid fa-right-from-bracket text-lg"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Keterangan Opsional & Tombol Check-In / Check-Out -->
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Catatan Kehadiran (Opsional)</label>
+                                <input type="text" id="absensi-catatan-input" placeholder="Contoh: Piket pagi / hadir tepat waktu" class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <button type="button" id="btn-absen-masuk" onclick="submitAbsensiHarian('MASUK')" disabled class="w-full py-3.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-fingerprint"></i>
+                                    <span>Absen Masuk Sekarang</span>
+                                </button>
+                                <button type="button" id="btn-absen-pulang" onclick="submitAbsensiHarian('PULANG')" disabled class="w-full py-3.5 px-4 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-person-walking-arrow-right"></i>
+                                    <span>Absen Pulang Sekarang</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Riwayat Absensi Pribadi -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 mb-3">Riwayat Kehadiran Saya</h3>
+                        <div id="mobile-cards-user-absensi" class="space-y-2.5 md:hidden"></div>
+                        <div class="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600 uppercase">
+                                        <th class="py-2.5 px-3.5">Tanggal</th>
+                                        <th class="py-2.5 px-3.5">Jam Masuk &amp; Jarak</th>
+                                        <th class="py-2.5 px-3.5">Jam Pulang &amp; Jarak</th>
+                                        <th class="py-2.5 px-3.5">Catatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-user-absensi" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                        <div id="empty-user-absensi" class="hidden py-8 text-center text-xs text-slate-500">
+                            Belum ada riwayat absensi tercatat pada akun Anda.
+                        </div>
+                    </div>
+                </section>
 
                 <!-- Subtab 1: Formulir Pengajuan Cuti -->
                 <section id="user-view-form" class="max-w-3xl mx-auto no-print">
@@ -1405,6 +1528,9 @@
                             <i class="fa-solid fa-table-list"></i> Data Rekap Cuti
                             <span id="badge-rekap-pending-count" class="hidden bg-amber-400 text-slate-950 font-bold text-[10px] px-1.5 py-0.5 rounded-full" title="Pengajuan cuti baru menunggu pengesahan">0</span>
                         </button>
+                        <button onclick="switchAdminSubtab('absensi')" id="admin-tab-absensi" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-indigo-900 text-indigo-200 hover:bg-indigo-800 transition cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot"></i> Rekap Absensi GPS
+                        </button>
                         <button onclick="switchAdminSubtab('users')" id="admin-tab-users" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-indigo-900 text-indigo-200 hover:bg-indigo-800 transition cursor-pointer flex items-center gap-1.5">
                             <i class="fa-solid fa-users-gear"></i> Kelola User Pengguna
                             <span id="badge-users-pending-count" class="hidden bg-amber-400 text-slate-950 font-bold text-[10px] px-1.5 py-0.5 rounded-full" title="Pendaftaran akun baru menunggu persetujuan">0</span>
@@ -1493,6 +1619,56 @@
                             </div>
                             <h3 class="font-semibold text-slate-800 text-base">Belum Ada Pengajuan Cuti Masuk</h3>
                             <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">Setiap pengajuan yang dikirim pegawai melalui Portal Pengguna akan otomatis muncul di tabel ini.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Subtab 1B: Rekap Absensi GPS -->
+                <div id="admin-view-absensi" class="hidden space-y-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="font-bold text-base text-slate-900">Rekapitulasi Kehadiran Pegawai (GPS Geofencing)</h3>
+                                <p class="text-xs text-slate-500">Data presensi masuk &amp; pulang seluruh pegawai dalam radius KPKNL Pekanbaru.</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+                                <input type="date" id="filter-absensi-date" onchange="renderTabelAbsensiAdmin()" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                                <div class="relative w-full sm:w-auto">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                    <input type="text" id="filter-absensi-search" placeholder="Cari nama pegawai..." oninput="renderTabelAbsensiAdmin()" class="w-full sm:w-48 pl-8 pr-3 py-2 sm:py-1.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                                </div>
+                                <button type="button" onclick="document.getElementById('filter-absensi-date').value=''; renderTabelAbsensiAdmin();" class="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer">
+                                    Semua Tanggal
+                                </button>
+                                <button type="button" onclick="exportAbsensiKeCSV()" class="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 sm:py-1.5 rounded-xl transition flex items-center gap-2 shadow-sm cursor-pointer">
+                                    <i class="fa-solid fa-file-excel"></i>
+                                    <span>Export Absensi CSV</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="mobile-cards-admin-absensi" class="p-3.5 space-y-3 md:hidden bg-slate-50/50"></div>
+                        <div class="hidden md:block overflow-x-auto">
+                            <table class="w-full min-w-[780px] text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        <th class="py-3.5 px-4">No</th>
+                                        <th class="py-3.5 px-4">Tanggal</th>
+                                        <th class="py-3.5 px-4">Nama Pegawai</th>
+                                        <th class="py-3.5 px-4">Absen Masuk (Jarak)</th>
+                                        <th class="py-3.5 px-4">Absen Pulang (Jarak)</th>
+                                        <th class="py-3.5 px-4">Catatan</th>
+                                        <th class="py-3.5 px-4 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-admin-absensi" class="divide-y divide-slate-100 text-sm"></tbody>
+                            </table>
+                        </div>
+                        <div id="empty-state-admin-absensi" class="hidden py-12 px-4 text-center">
+                            <div class="bg-emerald-50 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 text-emerald-600">
+                                <i class="fa-solid fa-location-dot text-2xl"></i>
+                            </div>
+                            <h3 class="font-semibold text-slate-800 text-base">Belum Ada Data Absensi</h3>
+                            <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">Data absensi masuk &amp; pulang pegawai akan muncul otomatis setelah pegawai melakukan presensi GPS.</p>
                         </div>
                     </div>
                 </div>
@@ -1666,6 +1842,30 @@
                                 </div>
                             </div>
 
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">5. Titik Koordinat &amp; Radius Geofencing Absensi (KPKNL Pekanbaru)</p>
+                                    <button type="button" onclick="kalibrasiKoordinatKantorSekarang()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-location-crosshairs"></i> Gunakan Lokasi Saya Sekarang
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-500">Default koordinat KPKNL Pekanbaru (Jl. Jenderal Sudirman No. 24): Latitude <strong>0.4748</strong>, Longitude <strong>101.4525</strong>, Radius maksimal <strong>1000</strong> meter (1 km).</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Latitude Kantor</label>
+                                        <input type="number" step="any" id="set-office-lat" placeholder="0.4748" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Longitude Kantor</label>
+                                        <input type="number" step="any" id="set-office-lng" placeholder="101.4525" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-700 mb-1">Batas Radius (Meter)</label>
+                                        <input type="number" min="50" max="10000" id="set-office-radius" placeholder="1000" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="flex justify-end">
                                 <button type="submit" id="btn-save-settings-admin" class="w-full sm:w-auto justify-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer">
                                     <i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Sinkron Semua Pengaturan
@@ -1688,6 +1888,7 @@
         const LOCAL_BACKUP_USERS = 'ecuti_ppnpn_backup_users_v2';
         const LOCAL_BACKUP_CUTI  = 'ecuti_ppnpn_backup_cuti_v2';
         const LOCAL_BACKUP_SET   = 'ecuti_ppnpn_backup_settings_v2';
+        const LOCAL_BACKUP_ABS   = 'ecuti_ppnpn_backup_absensi_v2';
         const KUOTA_CUTI_TAHUNAN = 12;
 
         function safeGetSession(key) {
@@ -1715,6 +1916,7 @@
                 localStorage.setItem(LOCAL_BACKUP_USERS, JSON.stringify(appState.userList));
                 localStorage.setItem(LOCAL_BACKUP_CUTI, JSON.stringify(appState.rekapList));
                 localStorage.setItem(LOCAL_BACKUP_SET, JSON.stringify(appState.settings));
+                localStorage.setItem(LOCAL_BACKUP_ABS, JSON.stringify(appState.absensiList));
             } catch (e) {}
         }
 
@@ -1723,9 +1925,11 @@
                 const u = localStorage.getItem(LOCAL_BACKUP_USERS);
                 const c = localStorage.getItem(LOCAL_BACKUP_CUTI);
                 const s = localStorage.getItem(LOCAL_BACKUP_SET);
+                const a = localStorage.getItem(LOCAL_BACKUP_ABS);
                 if (u) appState.userList = JSON.parse(u) || [];
                 if (c) appState.rekapList = JSON.parse(c) || [];
                 if (s) appState.settings = { ...appState.settings, ...(JSON.parse(s) || {}) };
+                if (a) appState.absensiList = JSON.parse(a) || [];
             } catch (e) {}
         }
 
@@ -1736,6 +1940,9 @@
             }
             for (const c of [...appState.rekapList]) {
                 await window.FirebaseBridge.saveCuti(c);
+            }
+            for (const a of [...appState.absensiList]) {
+                await window.FirebaseBridge.saveAbsensi(a);
             }
             if (appState.settings && appState.settings.updatedAt) {
                 await window.FirebaseBridge.saveSettings(appState.settings);
@@ -1749,6 +1956,15 @@
             currentUserId: safeGetSession(SESSION_KEY_USER) || null,
             rekapList: [],
             userList: [],
+            absensiList: [],
+            gpsState: {
+                lat: null,
+                lng: null,
+                accuracy: null,
+                distanceMeters: null,
+                inRange: false,
+                error: ''
+            },
             activeLoadedEntry: null,
             pendingConfirmCallback: null,
             isSubmittingCuti: false,
@@ -1766,7 +1982,10 @@
                 jabatanKoor: 'Kasubag Umum KPKNL Pekanbaru',
                 namaKoor: '',
                 adminPin: '1234',
-                customHolidays: []
+                customHolidays: [],
+                officeLat: 0.4748,
+                officeLng: 101.4525,
+                officeRadiusMeters: 1000
             }
         };
 
@@ -2031,55 +2250,71 @@
             if (typeof updateStatsAndBadges === 'function') updateStatsAndBadges();
         };
 
-        async function manualCloudRefresh() {
-            if (!window.FirebaseBridge) return;
-            showToast('Menyinkronkan data terbaru dari Cloud...', 'info');
-            const connected = await window.FirebaseBridge.ensureConnected();
-            if (connected) {
-                await window.syncLocalFallbackToCloud();
-                await window.FirebaseBridge.initialSyncFetch();
-                window.FirebaseBridge.subscribeCuti();
-                window.FirebaseBridge.subscribeSettings();
-                window.FirebaseBridge.subscribeUsers();
-                showToast('Data berhasil disinkronkan dengan Cloud!', 'success');
+        window.handleCloudAbsensiUpdate = function(items, fromServer = false) {
+            if (items.length > 0) {
+                const cloudIds = new Set(items.map(a => a.id));
+                const localOnly = appState.absensiList.filter(a => !cloudIds.has(a.id));
+                appState.absensiList = [...items, ...localOnly];
+                saveLocalBackup();
+            }
+            if (typeof updateAbsensiTodayUI === 'function') updateAbsensiTodayUI();
+            if (typeof renderTabelAbsensiUser === 'function') renderTabelAbsensiUser();
+            if (typeof renderTabelAbsensiAdmin === 'function') renderTabelAbsensiAdmin();
+        };
+
+        function updateSyncBadges(mode, reason = '') {
+            const landingBadge = document.getElementById('landing-sync-badge');
+            const headerBadge = document.getElementById('sync-status-badge');
+            const rulesWarning = document.getElementById('firestore-rules-warning');
+            const warnTitle = document.getElementById('firestore-warning-title');
+            const warnDesc = document.getElementById('firestore-warning-desc');
+
+            if (mode === 'cloud') {
+                if (landingBadge) {
+                    landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Aktif`;
+                }
+                if (headerBadge) {
+                    headerBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Sinkron Cloud Aktif`;
+                }
+                if (rulesWarning) rulesWarning.classList.add('hidden');
             } else {
-                showToast('Gagal terhubung ke Cloud. Periksa koneksi internet Anda.', 'error');
+                const label = reason ? `Offline (${escapeHtml(reason)})` : 'Mode Lokal';
+                if (landingBadge) {
+                    landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> ${label}`;
+                }
+                if (headerBadge) {
+                    headerBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> ${label}`;
+                }
+                if (rulesWarning && reason) {
+                    if (warnTitle) warnTitle.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-600"></i> Koneksi Cloud Terhambat (${escapeHtml(reason)})`;
+                    if (warnDesc) warnDesc.innerHTML = `Data sementara disimpan di perangkat lokal. Klik ikon status Cloud di pojok kiri bawah untuk mencoba sinkronisasi ulang.`;
+                    rulesWarning.classList.remove('hidden');
+                }
             }
         }
 
         window.addEventListener('storage-ready', (e) => {
-            const badge = document.getElementById('sync-status-badge');
-            const landingBadge = document.getElementById('landing-sync-badge');
-            const rulesWarning = document.getElementById('firestore-rules-warning');
-            const warningTitle = document.getElementById('firestore-warning-title');
-            const warningDesc = document.getElementById('firestore-warning-desc');
-            if (e.detail.mode === 'cloud') {
-                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Sinkron Cloud Aktif`;
-                if (landingBadge) landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Cloud Aktif`;
-                if (rulesWarning) rulesWarning.classList.add('hidden');
-            } else {
-                const reason = String(e.detail.reason || '');
-                const isPerm = reason === 'permission-denied' || reason.toLowerCase().includes('permission');
-                const isUnauthDomain = reason.includes('unauthorized-domain');
-                const statusLabel = isUnauthDomain
-                    ? 'Domain Belum Diizinkan'
-                    : (isPerm ? 'Izin Cloud Ditolak' : `Offline (${reason || 'terputus'})`);
-
-                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
-                if (landingBadge) landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
-
-                if (rulesWarning && (isPerm || isUnauthDomain)) {
-                    if (isUnauthDomain) {
-                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-globe text-red-600"></i> Domain Belum Terdaftar di Firebase`;
-                        if (warningDesc) warningDesc.innerHTML = `Tambahkan domain <code class="bg-red-100 px-1 rounded font-bold">${escapeHtml(window.location.hostname)}</code> ke <strong>Firebase Console &gt; Authentication &gt; Settings &gt; Authorized domains</strong>, lalu muat ulang halaman ini.`;
-                    } else {
-                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-600"></i> Izin Database Cloud Ditolak (Firestore Rules)`;
-                        if (warningDesc) warningDesc.innerHTML = `Publikasikan aturan <code class="bg-red-100 px-1 rounded">allow read, write: if request.auth != null;</code> di tab <strong>Firestore &gt; Security (Rules)</strong> pada Firebase Console.`;
-                    }
-                    rulesWarning.classList.remove('hidden');
-                }
-            }
+            const detail = e.detail || {};
+            updateSyncBadges(detail.mode || 'local', detail.reason || '');
         });
+
+        async function manualCloudRefresh() {
+            showToast('Menyinkronkan data terbaru dengan Cloud...', 'info');
+            if (!window.FirebaseBridge) return;
+            const ok = await window.FirebaseBridge.ensureConnected();
+            if (ok) {
+                await window.FirebaseBridge.initialSyncFetch();
+                if (typeof window.syncLocalFallbackToCloud === 'function') {
+                    await window.syncLocalFallbackToCloud();
+                }
+                updateSyncBadges('cloud');
+                refreshAllViews();
+                showToast('Sinkronisasi Cloud selesai!', 'success');
+            } else {
+                updateSyncBadges('local', window.FirebaseBridge.lastError || 'offline');
+                showToast(`Gagal terhubung ke Cloud (${window.FirebaseBridge.lastError || 'offline'}).`, 'error');
+            }
+        }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -3131,7 +3366,7 @@
         }
 
         function switchUserSubtab(tab) {
-            const tabs = ['form', 'preview', 'status'];
+            const tabs = ['absensi', 'form', 'preview', 'status'];
             tabs.forEach(t => {
                 const btn = document.getElementById(`user-subtab-${t}`);
                 const view = document.getElementById(`user-view-${t}`);
@@ -3147,6 +3382,11 @@
                 }
             });
 
+            if (tab === 'absensi') {
+                cekLokasiGpsSekarang(false);
+                updateAbsensiTodayUI();
+                renderTabelAbsensiUser();
+            }
             if (tab === 'preview') {
                 updatePreview();
                 requestAnimationFrame(scaleA4PreviewToFit);
@@ -3223,7 +3463,7 @@
         });
 
         function switchAdminSubtab(tab) {
-            const tabs = ['rekap', 'users', 'settings'];
+            const tabs = ['rekap', 'absensi', 'users', 'settings'];
             tabs.forEach(t => {
                 const btn = document.getElementById(`admin-tab-${t}`);
                 const view = document.getElementById(`admin-view-${t}`);
@@ -3238,6 +3478,7 @@
             });
 
             if (tab === 'rekap') renderTabelRekap();
+            if (tab === 'absensi') renderTabelAbsensiAdmin();
             if (tab === 'users') renderTabelUsers();
             if (tab === 'settings') populateSettingsForm();
         }
@@ -3890,6 +4131,9 @@
             renderTabelRekap();
             renderTabelStatusPengguna();
             renderTabelUsers();
+            updateAbsensiTodayUI();
+            renderTabelAbsensiUser();
+            renderTabelAbsensiAdmin();
         }
 
         function exportKeCSV() {
@@ -3988,6 +4232,9 @@
             document.getElementById('set-jabatan-koor').value = s.jabatanKoor || 'Kasubag Umum KPKNL Pekanbaru';
             document.getElementById('set-nama-koor').value = s.namaKoor || '';
             document.getElementById('set-admin-pin').value = s.adminPin || '1234';
+            if (document.getElementById('set-office-lat')) document.getElementById('set-office-lat').value = s.officeLat ?? 0.4748;
+            if (document.getElementById('set-office-lng')) document.getElementById('set-office-lng').value = s.officeLng ?? 101.4525;
+            if (document.getElementById('set-office-radius')) document.getElementById('set-office-radius').value = s.officeRadiusMeters ?? 1000;
 
             renderHolidaySettingsList();
 
@@ -4112,7 +4359,10 @@
                     kota: document.getElementById('set-kota').value.trim() || 'Pekanbaru',
                     jabatanKoor: document.getElementById('set-jabatan-koor').value,
                     namaKoor: document.getElementById('set-nama-koor').value.trim(),
-                    adminPin: document.getElementById('set-admin-pin').value.trim() || '1234'
+                    adminPin: document.getElementById('set-admin-pin').value.trim() || '1234',
+                    officeLat: parseFloat(document.getElementById('set-office-lat')?.value) || 0.4748,
+                    officeLng: parseFloat(document.getElementById('set-office-lng')?.value) || 101.4525,
+                    officeRadiusMeters: parseInt(document.getElementById('set-office-radius')?.value, 10) || 1000
                 };
 
                 const cloudSaved = window.FirebaseBridge ? await window.FirebaseBridge.saveSettings(updatedSettings) : false;
@@ -4123,11 +4373,380 @@
                 }
 
                 appState.settings = updatedSettings;
+                saveLocalBackup();
                 applySettingsToUI();
-                showToast('PIN Admin & semua pengaturan tersimpan & disinkronkan ke seluruh perangkat!', 'success');
+                updateAbsensiTodayUI();
+                showToast('PIN Admin, titik GPS kantor & semua pengaturan tersimpan ke seluruh perangkat!', 'success');
             } finally {
                 if (btnSave) btnSave.disabled = false;
             }
+        }
+
+        // ==================== FITUR ABSENSI GPS (RADIUS 1 KM KPKNL PEKANBARU) ====================
+        function hitungJarakHaversineMeter(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return Math.round(R * c);
+        }
+
+        function startAbsensiLiveClock() {
+            const updateClock = () => {
+                const now = new Date();
+                const dateEl = document.getElementById('absensi-live-date');
+                const clockEl = document.getElementById('absensi-live-clock');
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('id-ID', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                    });
+                }
+                if (clockEl) {
+                    clockEl.textContent = now.toLocaleTimeString('id-ID', {
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    });
+                }
+            };
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+
+        function cekLokasiGpsSekarang(showFeedback = false) {
+            const badgeEl = document.getElementById('absensi-gps-badge');
+            const distEl = document.getElementById('absensi-gps-distance-text');
+            const coordsEl = document.getElementById('absensi-gps-coords-text');
+            const radiusLimit = parseInt(appState.settings.officeRadiusMeters, 10) || 1000;
+            const radiusLabel = document.getElementById('absensi-radius-label');
+            if (radiusLabel) radiusLabel.textContent = radiusLimit.toLocaleString('id-ID');
+
+            if (!navigator.geolocation) {
+                appState.gpsState.error = 'Browser tidak mendukung GPS';
+                appState.gpsState.inRange = false;
+                if (badgeEl) badgeEl.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-400"></i> <span class="text-red-300">GPS Tidak Didukung</span>`;
+                updateAbsensiTodayUI();
+                return;
+            }
+
+            if (badgeEl) {
+                badgeEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-300"></i> <span class="text-amber-200">Mengunci koordinat GPS...</span>`;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const officeLat = parseFloat(appState.settings.officeLat) || 0.4748;
+                    const officeLng = parseFloat(appState.settings.officeLng) || 101.4525;
+                    const distance = hitungJarakHaversineMeter(lat, lng, officeLat, officeLng);
+                    const inRange = distance <= radiusLimit;
+
+                    appState.gpsState = {
+                        lat,
+                        lng,
+                        accuracy: Math.round(pos.coords.accuracy || 0),
+                        distanceMeters: distance,
+                        inRange,
+                        error: ''
+                    };
+
+                    if (badgeEl) {
+                        badgeEl.innerHTML = inRange
+                            ? `<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Dalam Radius Kantor (&le; ${radiusLimit} m)</span>`
+                            : `<i class="fa-solid fa-triangle-exclamation text-red-400"></i> <span class="text-red-300">Di Luar Radius (${distance} m &gt; ${radiusLimit} m)</span>`;
+                    }
+                    if (distEl) {
+                        distEl.textContent = `Jarak dari KPKNL Pekanbaru: ${distance.toLocaleString('id-ID')} meter`;
+                    }
+                    if (coordsEl) {
+                        coordsEl.textContent = `Koordinat: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${appState.gpsState.accuracy}m)`;
+                    }
+                    if (showFeedback) {
+                        showToast(inRange ? `Lokasi valid (${distance} m dari KPKNL Pekanbaru).` : `Jarak Anda ${distance} m (melebihi batas ${radiusLimit} m).`, inRange ? 'success' : 'warning');
+                    }
+                    updateAbsensiTodayUI();
+                },
+                (err) => {
+                    appState.gpsState.inRange = false;
+                    appState.gpsState.error = err.message || 'Izin lokasi ditolak';
+                    if (badgeEl) {
+                        badgeEl.innerHTML = `<i class="fa-solid fa-location-crosshairs text-red-400"></i> <span class="text-red-300">Izin Lokasi / GPS Ditolak</span>`;
+                    }
+                    if (distEl) {
+                        distEl.textContent = 'Aktifkan GPS & izinkan akses lokasi di browser Anda.';
+                    }
+                    if (showFeedback) {
+                        showToast('Gagal membaca GPS. Pastikan izin lokasi browser aktif.', 'error');
+                    }
+                    updateAbsensiTodayUI();
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+            );
+        }
+
+        function getTodayUserAbsensiRecord() {
+            const user = getLoggedUser();
+            if (!user) return null;
+            const today = getTodayISO();
+            return appState.absensiList.find(a =>
+                a.tanggal === today && (a.userId === user.id || (a.username || '').toLowerCase() === (user.username || '').toLowerCase())
+            ) || null;
+        }
+
+        function updateAbsensiTodayUI() {
+            const record = getTodayUserAbsensiRecord();
+            const inTimeEl = document.getElementById('absensi-today-in-time');
+            const inMetaEl = document.getElementById('absensi-today-in-meta');
+            const outTimeEl = document.getElementById('absensi-today-out-time');
+            const outMetaEl = document.getElementById('absensi-today-out-meta');
+            const btnIn = document.getElementById('btn-absen-masuk');
+            const btnOut = document.getElementById('btn-absen-pulang');
+
+            if (inTimeEl && inMetaEl) {
+                if (record && record.jamMasuk) {
+                    inTimeEl.textContent = record.jamMasuk;
+                    inMetaEl.textContent = `Jarak: ${record.jarakMasuk ?? '-'} meter dari kantor`;
+                } else {
+                    inTimeEl.textContent = 'Belum Absen';
+                    inMetaEl.textContent = '-';
+                }
+            }
+
+            if (outTimeEl && outMetaEl) {
+                if (record && record.jamPulang) {
+                    outTimeEl.textContent = record.jamPulang;
+                    outMetaEl.textContent = `Jarak: ${record.jarakPulang ?? '-'} meter dari kantor`;
+                } else {
+                    outTimeEl.textContent = 'Belum Absen';
+                    outMetaEl.textContent = '-';
+                }
+            }
+
+            const loggedUser = getLoggedUser();
+            const canAbsen = Boolean(loggedUser) && appState.gpsState.inRange;
+            if (btnIn) {
+                btnIn.disabled = !canAbsen || Boolean(record && record.jamMasuk);
+            }
+            if (btnOut) {
+                btnOut.disabled = !canAbsen || !Boolean(record && record.jamMasuk) || Boolean(record && record.jamPulang);
+            }
+        }
+
+        async function submitAbsensiHarian(tipe) {
+            const loggedUser = getLoggedUser();
+            if (!loggedUser) {
+                showToast('Silakan login menggunakan akun pegawai terlebih dahulu untuk absensi.', 'warning');
+                return;
+            }
+            if (!appState.gpsState.inRange) {
+                const radiusLimit = parseInt(appState.settings.officeRadiusMeters, 10) || 1000;
+                showToast(`Absensi ditolak: Anda berada di luar radius ${radiusLimit} m dari KPKNL Pekanbaru.`, 'error');
+                return;
+            }
+
+            const today = getTodayISO();
+            const now = new Date();
+            const jamStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const catatan = document.getElementById('absensi-catatan-input')?.value.trim() || '';
+            const docId = `ABS-${today}-${loggedUser.id}`;
+            const existing = getTodayUserAbsensiRecord();
+
+            const entry = {
+                id: existing?.id || docId,
+                tanggal: today,
+                userId: loggedUser.id,
+                username: loggedUser.username,
+                nama: loggedUser.nama,
+                jamMasuk: tipe === 'MASUK' ? jamStr : (existing?.jamMasuk || '-'),
+                jarakMasuk: tipe === 'MASUK' ? appState.gpsState.distanceMeters : (existing?.jarakMasuk ?? null),
+                koordinatMasuk: tipe === 'MASUK' ? `${appState.gpsState.lat.toFixed(5)}, ${appState.gpsState.lng.toFixed(5)}` : (existing?.koordinatMasuk || ''),
+                jamPulang: tipe === 'PULANG' ? jamStr : (existing?.jamPulang || ''),
+                jarakPulang: tipe === 'PULANG' ? appState.gpsState.distanceMeters : (existing?.jarakPulang ?? null),
+                koordinatPulang: tipe === 'PULANG' ? `${appState.gpsState.lat.toFixed(5)}, ${appState.gpsState.lng.toFixed(5)}` : (existing?.koordinatPulang || ''),
+                catatan: catatan || existing?.catatan || '',
+                createdAt: existing?.createdAt || now.toISOString(),
+                updatedAt: now.toISOString()
+            };
+
+            const ok = window.FirebaseBridge ? await window.FirebaseBridge.saveAbsensi(entry) : false;
+            if (!ok) {
+                const errDetail = window.FirebaseBridge?.lastError || 'unknown';
+                showToast(`Gagal menyimpan absensi ke Cloud (${errDetail}).`, 'error');
+                return;
+            }
+
+            const idx = appState.absensiList.findIndex(a => a.id === entry.id);
+            if (idx >= 0) appState.absensiList[idx] = entry;
+            else appState.absensiList.unshift(entry);
+
+            saveLocalBackup();
+            updateAbsensiTodayUI();
+            renderTabelAbsensiUser();
+            renderTabelAbsensiAdmin();
+            showToast(`Absen ${tipe === 'MASUK' ? 'Masuk' : 'Pulang'} berhasil tercatat pada ${jamStr} (${appState.gpsState.distanceMeters} m)!`, 'success');
+        }
+
+        function renderTabelAbsensiUser() {
+            const tbody = document.getElementById('tbody-user-absensi');
+            const mobileCards = document.getElementById('mobile-cards-user-absensi');
+            const emptyEl = document.getElementById('empty-user-absensi');
+            if (!tbody && !mobileCards) return;
+
+            const user = getLoggedUser();
+            const list = user
+                ? appState.absensiList.filter(a => a.userId === user.id || (a.username || '').toLowerCase() === (user.username || '').toLowerCase())
+                : [];
+
+            if (list.length === 0) {
+                if (tbody) tbody.innerHTML = '';
+                if (mobileCards) mobileCards.innerHTML = '';
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                return;
+            }
+            if (emptyEl) emptyEl.classList.add('hidden');
+
+            if (tbody) {
+                tbody.innerHTML = list.map(a => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3.5 font-semibold text-slate-800">${formatTanggalIndo(a.tanggal)}</td>
+                        <td class="py-2.5 px-3.5 font-mono text-emerald-700">${escapeHtml(a.jamMasuk || '-')} <span class="text-[10px] text-slate-400">(${a.jarakMasuk ?? '-'}m)</span></td>
+                        <td class="py-2.5 px-3.5 font-mono text-indigo-700">${escapeHtml(a.jamPulang || '-')} ${a.jamPulang ? `<span class="text-[10px] text-slate-400">(${a.jarakPulang ?? '-'}m)</span>` : ''}</td>
+                        <td class="py-2.5 px-3.5 text-slate-600">${escapeHtml(a.catatan || '-')}</td>
+                    </tr>
+                `).join('');
+            }
+
+            if (mobileCards) {
+                mobileCards.innerHTML = list.map(a => `
+                    <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs space-y-1.5">
+                        <div class="font-bold text-slate-900">${formatTanggalIndo(a.tanggal)}</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><span class="text-slate-400 block text-[10px]">Masuk</span><span class="font-mono font-semibold text-emerald-700">${escapeHtml(a.jamMasuk || '-')} (${a.jarakMasuk ?? '-'}m)</span></div>
+                            <div><span class="text-slate-400 block text-[10px]">Pulang</span><span class="font-mono font-semibold text-indigo-700">${escapeHtml(a.jamPulang || '-')} ${a.jamPulang ? `(${a.jarakPulang ?? '-'}m)` : ''}</span></div>
+                        </div>
+                        ${a.catatan ? `<div class="text-slate-500 italic">"${escapeHtml(a.catatan)}"</div>` : ''}
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderTabelAbsensiAdmin() {
+            const tbody = document.getElementById('tbody-admin-absensi');
+            const mobileCards = document.getElementById('mobile-cards-admin-absensi');
+            const emptyEl = document.getElementById('empty-state-admin-absensi');
+            if (!tbody && !mobileCards) return;
+
+            const fDate = document.getElementById('filter-absensi-date')?.value || '';
+            const q = (document.getElementById('filter-absensi-search')?.value || '').trim().toLowerCase();
+
+            const filtered = appState.absensiList.filter(a => {
+                const matchDate = !fDate || a.tanggal === fDate;
+                const matchQ = !q || (a.nama || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q);
+                return matchDate && matchQ;
+            });
+
+            if (filtered.length === 0) {
+                if (tbody) tbody.innerHTML = '';
+                if (mobileCards) mobileCards.innerHTML = '';
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                return;
+            }
+            if (emptyEl) emptyEl.classList.add('hidden');
+
+            if (tbody) {
+                tbody.innerHTML = filtered.map((a, idx) => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 text-xs text-slate-500">${idx + 1}</td>
+                        <td class="py-3 px-4 text-xs font-semibold text-slate-800">${formatTanggalIndo(a.tanggal)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(a.nama)}</td>
+                        <td class="py-3 px-4 font-mono text-xs text-emerald-700 font-semibold">${escapeHtml(a.jamMasuk || '-')} <span class="text-[11px] font-normal text-slate-500">(${a.jarakMasuk ?? '-'} m)</span></td>
+                        <td class="py-3 px-4 font-mono text-xs text-indigo-700 font-semibold">${escapeHtml(a.jamPulang || '-')} ${a.jamPulang ? `<span class="text-[11px] font-normal text-slate-500">(${a.jarakPulang ?? '-'} m)</span>` : ''}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(a.catatan || '-')}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button type="button" onclick="confirmDeleteAbsensi('${a.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Hapus Data Absensi">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            if (mobileCards) {
+                mobileCards.innerHTML = filtered.map((a, idx) => `
+                    <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs space-y-2 text-xs">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <div class="font-bold text-slate-900">${idx + 1}. ${escapeHtml(a.nama)}</div>
+                                <div class="text-slate-500">${formatTanggalIndo(a.tanggal)}</div>
+                            </div>
+                            <button type="button" onclick="confirmDeleteAbsensi('${a.id}')" class="p-1.5 rounded-lg bg-red-50 text-red-600 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-lg">
+                            <div><span class="text-[10px] text-slate-400 block">Masuk</span><span class="font-mono font-bold text-emerald-700">${escapeHtml(a.jamMasuk || '-')} (${a.jarakMasuk ?? '-'}m)</span></div>
+                            <div><span class="text-[10px] text-slate-400 block">Pulang</span><span class="font-mono font-bold text-indigo-700">${escapeHtml(a.jamPulang || '-')} ${a.jamPulang ? `(${a.jarakPulang ?? '-'}m)` : ''}</span></div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function confirmDeleteAbsensi(id) {
+            const item = appState.absensiList.find(a => a.id === id);
+            if (!item) return;
+            openConfirmModal(`Hapus catatan absensi "${item.nama}" tanggal ${formatTanggalIndo(item.tanggal)}?`, async () => {
+                const ok = window.FirebaseBridge ? await window.FirebaseBridge.deleteAbsensi(id) : false;
+                if (!ok) {
+                    showToast('Gagal menghapus data absensi dari Cloud.', 'error');
+                    return;
+                }
+                appState.absensiList = appState.absensiList.filter(a => a.id !== id);
+                saveLocalBackup();
+                renderTabelAbsensiAdmin();
+                renderTabelAbsensiUser();
+                showToast('Catatan absensi dihapus.', 'info');
+            });
+        }
+
+        function exportAbsensiKeCSV() {
+            if (appState.absensiList.length === 0) {
+                showToast('Belum ada data absensi untuk diekspor.', 'warning');
+                return;
+            }
+            const headers = ['No', 'Tanggal', 'Nama Pegawai', 'Jam Masuk', 'Jarak Masuk (m)', 'Koordinat Masuk', 'Jam Pulang', 'Jarak Pulang (m)', 'Koordinat Pulang', 'Catatan'];
+            const rows = appState.absensiList.map((a, i) => [
+                i + 1, a.tanggal, a.nama, a.jamMasuk || '-', a.jarakMasuk ?? '-', a.koordinatMasuk || '-',
+                a.jamPulang || '-', a.jarakPulang ?? '-', a.koordinatPulang || '-', (a.catatan || '').replace(/\r?\n/g, ' ')
+            ]);
+            const csvContent = '\uFEFF' + [headers, ...rows]
+                .map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Rekap_Absensi_PPNPN_${getTodayISO()}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('File Rekap Absensi CSV berhasil diunduh.', 'success');
+        }
+
+        function kalibrasiKoordinatKantorSekarang() {
+            if (!navigator.geolocation) {
+                showToast('Browser tidak mendukung GPS.', 'error');
+                return;
+            }
+            showToast('Mengambil koordinat GPS Anda saat ini...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('set-office-lat').value = pos.coords.latitude.toFixed(6);
+                    document.getElementById('set-office-lng').value = pos.coords.longitude.toFixed(6);
+                    showToast('Titik koordinat berhasil diisi. Klik "Simpan & Sinkron Semua Pengaturan".', 'success');
+                },
+                () => showToast('Gagal mengambil lokasi GPS. Pastikan izin lokasi aktif.', 'error'),
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -4135,6 +4754,7 @@
             applySettingsToUI();
             resetFormPegawai();
             refreshAllViews();
+            startAbsensiLiveClock();
 
             if (appState.isAdminUnlocked) {
                 enterMainApp('perekap');
