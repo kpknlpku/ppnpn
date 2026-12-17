@@ -24,6 +24,7 @@
         window.FirebaseBridge = {
             enabled: false,
             permissionDenied: false,
+            lastError: '',
             db: null,
             auth: null,
             user: null,
@@ -45,7 +46,7 @@
                         ? JSON.parse(__firebase_config)
                         : defaultFirebaseConfig;
 
-                    setLogLevel('silent');
+                    setLogLevel('error');
 
                     const app = initializeApp(firebaseConfig);
                     this.auth = getAuth(app);
@@ -59,7 +60,7 @@
                         : signInAnonymously(this.auth);
 
                     const timeoutPromise = new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error('Koneksi ke server cloud timeout')), 7000)
+                        setTimeout(() => reject(new Error('Koneksi ke server cloud timeout (15s)')), 15000)
                     );
 
                     await Promise.race([authPromise, timeoutPromise]);
@@ -67,14 +68,15 @@
                     this.user = this.auth.currentUser;
                     if (this.user) {
                         this.enabled = true;
+                        this.lastError = '';
                         const syncTimeout = new Promise((_, reject) =>
-                            setTimeout(() => reject(new Error('Sinkronisasi awal timeout')), 7000)
+                            setTimeout(() => reject(new Error('Sinkronisasi awal timeout (15s)')), 15000)
                         );
                         await Promise.race([this.initialSyncFetch(), syncTimeout]);
                         this.subscribeCuti();
                         this.subscribeSettings();
                         this.subscribeUsers();
-                        if (!this.permissionDenied) {
+                        if (!this.permissionDenied && this.enabled) {
                             window.dispatchEvent(new CustomEvent('storage-ready', { detail: { mode: 'cloud' } }));
                         }
                     } else {
@@ -82,7 +84,11 @@
                     }
                 } catch (err) {
                     this.enabled = false;
-                    window.dispatchEvent(new CustomEvent('storage-ready', { detail: { mode: 'local', reason: err?.code || err?.message || 'offline' } }));
+                    this.lastError = err?.code || err?.message || 'offline';
+                    console.error('[FirebaseBridge.init]', err);
+                    window.dispatchEvent(new CustomEvent('storage-ready', {
+                        detail: { mode: 'local', reason: this.lastError }
+                    }));
                 }
             },
 
@@ -117,6 +123,7 @@
                         window.handleCloudCutiUpdate(items);
                     }
                 } catch (err) {
+                    console.error('[FirebaseBridge.initialSyncFetch]', err);
                     this.handleFirestoreDisconnect(err);
                 }
             },
@@ -126,10 +133,11 @@
                 if (isPermError) {
                     this.permissionDenied = true;
                 }
+                this.lastError = err?.code || err?.message || (isPermError ? 'permission-denied' : 'disconnected');
                 if (this.enabled || isPermError) {
                     this.enabled = false;
                     window.dispatchEvent(new CustomEvent('storage-ready', {
-                        detail: { mode: 'local', reason: isPermError ? 'permission-denied' : 'disconnected' }
+                        detail: { mode: 'local', reason: this.lastError }
                     }));
                 }
             },
@@ -257,9 +265,13 @@
             }
         };
 
-        window.addEventListener('DOMContentLoaded', () => {
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', () => {
+                window.FirebaseBridge.init();
+            });
+        } else {
             window.FirebaseBridge.init();
-        });
+        }
     </script>
 
     <style>
@@ -395,10 +407,10 @@
                     <p class="text-xs text-slate-500 mt-0.5">Silakan pilih jenis akses dan masuk menggunakan akun Anda.</p>
                 </div>
 
-                <!-- Peringatan Jika Firestore Rules Belum Dipublikasikan -->
+                <!-- Peringatan Jika Koneksi Cloud / Rules Bermasalah -->
                 <div id="firestore-rules-warning" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] leading-relaxed">
                     <p id="firestore-warning-title" class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-red-600"></i> Koneksi Cloud Terhambat</p>
-                    <p id="firestore-warning-desc" class="mt-0.5">Pastikan domain situs ini sudah didaftarkan di <strong>Firebase Authentication &gt; Authorized domains</strong> dan aturan database di <strong>Firestore &gt; Security (Rules)</strong> sudah di-<strong>Publish</strong>.</p>
+                    <p id="firestore-warning-desc" class="mt-0.5">Pastikan domain situs ini sudah didaftarkan di <strong>Firebase Authentication &gt; Settings &gt; Authorized domains</strong> dan aturan database di <strong>Firestore &gt; Security (Rules)</strong> sudah di-<strong>Publish</strong>.</p>
                 </div>
 
                 <!-- Tab Switcher Login: Pegawai vs Admin -->
@@ -1660,11 +1672,31 @@
         const SESSION_KEY_USER     = 'ecuti_ppnpn_user_session_v2';
         const KUOTA_CUTI_TAHUNAN   = 12;
 
+        function safeGetStorage(storageObj, key) {
+            try {
+                return storageObj.getItem(key);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function safeSetStorage(storageObj, key, val) {
+            try {
+                storageObj.setItem(key, val);
+            } catch (e) {}
+        }
+
+        function safeRemoveStorage(storageObj, key) {
+            try {
+                storageObj.removeItem(key);
+            } catch (e) {}
+        }
+
         const appState = {
             role: 'pengguna',
             mobilePreviewZoom: 'fit',
-            isAdminUnlocked: localStorage.getItem(SESSION_KEY_ADMIN) === 'true' || sessionStorage.getItem(SESSION_KEY_ADMIN) === 'true',
-            currentUserId: localStorage.getItem(SESSION_KEY_USER) || sessionStorage.getItem(SESSION_KEY_USER) || null,
+            isAdminUnlocked: safeGetStorage(localStorage, SESSION_KEY_ADMIN) === 'true' || safeGetStorage(sessionStorage, SESSION_KEY_ADMIN) === 'true',
+            currentUserId: safeGetStorage(localStorage, SESSION_KEY_USER) || safeGetStorage(sessionStorage, SESSION_KEY_USER) || null,
             rekapList: [],
             userList: [],
             activeLoadedEntry: null,
@@ -1804,19 +1836,19 @@
         // Listener Update Cloud Firestore
         window.handleCloudCutiUpdate = function(items) {
             appState.rekapList = items;
-            localStorage.setItem(STORAGE_KEY_REKAP, JSON.stringify(items));
+            safeSetStorage(localStorage, STORAGE_KEY_REKAP, JSON.stringify(items));
             if (typeof refreshAllViews === 'function') refreshAllViews();
         };
 
         window.handleCloudSettingsUpdate = function(newSettings) {
             appState.settings = { ...appState.settings, ...newSettings };
-            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
+            safeSetStorage(localStorage, STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
             if (typeof applySettingsToUI === 'function') applySettingsToUI();
         };
 
         window.handleCloudUsersUpdate = function(users) {
             appState.userList = users;
-            localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
+            safeSetStorage(localStorage, STORAGE_KEY_USERS, JSON.stringify(users));
             if (typeof updateUserSessionUI === 'function') updateUserSessionUI();
             if (typeof renderTabelUsers === 'function') renderTabelUsers();
         };
@@ -1833,16 +1865,18 @@
                 if (rulesWarning) rulesWarning.classList.add('hidden');
             } else {
                 const reason = String(e.detail.reason || '');
-                const isPerm = reason === 'permission-denied';
+                const isPerm = reason === 'permission-denied' || reason.toLowerCase().includes('permission');
                 const isUnauthDomain = reason.includes('unauthorized-domain');
-                const statusLabel = isUnauthDomain ? 'Domain Belum Diizinkan' : (isPerm ? 'Izin Cloud Ditolak' : 'Mode Lokal');
+                const statusLabel = isUnauthDomain
+                    ? 'Domain Belum Diizinkan'
+                    : (isPerm ? 'Izin Cloud Ditolak' : `Mode Lokal (${reason || 'offline'})`);
 
-                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${statusLabel}`;
-                if (landingBadge) landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${statusLabel}`;
+                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
+                if (landingBadge) landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
 
                 if (rulesWarning && (isPerm || isUnauthDomain)) {
                     if (isUnauthDomain) {
-                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-globe text-red-600"></i> Domain Netlify Belum Terdaftar di Firebase`;
+                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-globe text-red-600"></i> Domain GitHub Pages Belum Terdaftar di Firebase`;
                         if (warningDesc) warningDesc.innerHTML = `Tambahkan domain <code class="bg-red-100 px-1 rounded font-bold">${escapeHtml(window.location.hostname)}</code> ke <strong>Firebase Console &gt; Authentication &gt; Settings &gt; Authorized domains</strong>, lalu muat ulang halaman ini.`;
                     } else {
                         if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-600"></i> Izin Database Cloud Ditolak (Firestore Rules)`;
@@ -1859,13 +1893,13 @@
         // =========================================================
         function loadFromLocalFallback() {
             try {
-                const rawRekap = localStorage.getItem(STORAGE_KEY_REKAP);
+                const rawRekap = safeGetStorage(localStorage, STORAGE_KEY_REKAP);
                 if (rawRekap) appState.rekapList = JSON.parse(rawRekap);
 
-                const rawSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
+                const rawSettings = safeGetStorage(localStorage, STORAGE_KEY_SETTINGS);
                 if (rawSettings) appState.settings = { ...appState.settings, ...JSON.parse(rawSettings) };
 
-                const rawUsers = localStorage.getItem(STORAGE_KEY_USERS);
+                const rawUsers = safeGetStorage(localStorage, STORAGE_KEY_USERS);
                 if (rawUsers) appState.userList = JSON.parse(rawUsers);
             } catch (e) {
                 console.warn('Gagal membaca localStorage:', e);
@@ -1876,15 +1910,11 @@
         }
 
         function saveRekapLocal() {
-            try {
-                localStorage.setItem(STORAGE_KEY_REKAP, JSON.stringify(appState.rekapList));
-            } catch (e) {}
+            safeSetStorage(localStorage, STORAGE_KEY_REKAP, JSON.stringify(appState.rekapList));
         }
 
         function saveUsersLocal() {
-            try {
-                localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(appState.userList));
-            } catch (e) {}
+            safeSetStorage(localStorage, STORAGE_KEY_USERS, JSON.stringify(appState.userList));
         }
 
         function showToast(message, type = 'info') {
@@ -2062,9 +2092,9 @@
 
             appState.currentUserId = foundUser.id;
             if (remember) {
-                localStorage.setItem(SESSION_KEY_USER, foundUser.id);
+                safeSetStorage(localStorage, SESSION_KEY_USER, foundUser.id);
             } else {
-                sessionStorage.setItem(SESSION_KEY_USER, foundUser.id);
+                safeSetStorage(sessionStorage, SESSION_KEY_USER, foundUser.id);
             }
 
             document.getElementById('landing-user-pin').value = '';
@@ -2099,9 +2129,9 @@
 
             appState.isAdminUnlocked = true;
             if (remember) {
-                localStorage.setItem(SESSION_KEY_ADMIN, 'true');
+                safeSetStorage(localStorage, SESSION_KEY_ADMIN, 'true');
             } else {
-                sessionStorage.setItem(SESSION_KEY_ADMIN, 'true');
+                safeSetStorage(sessionStorage, SESSION_KEY_ADMIN, 'true');
             }
 
             document.getElementById('landing-admin-pin').value = '';
@@ -2112,13 +2142,13 @@
         function handleNavbarLogout() {
             if (appState.isAdminUnlocked) {
                 appState.isAdminUnlocked = false;
-                localStorage.removeItem(SESSION_KEY_ADMIN);
-                sessionStorage.removeItem(SESSION_KEY_ADMIN);
+                safeRemoveStorage(localStorage, SESSION_KEY_ADMIN);
+                safeRemoveStorage(sessionStorage, SESSION_KEY_ADMIN);
             }
             if (appState.currentUserId) {
                 appState.currentUserId = null;
-                localStorage.removeItem(SESSION_KEY_USER);
-                sessionStorage.removeItem(SESSION_KEY_USER);
+                safeRemoveStorage(localStorage, SESSION_KEY_USER);
+                safeRemoveStorage(sessionStorage, SESSION_KEY_USER);
             }
             appState.activeLoadedEntry = null;
             resetFormPegawai();
@@ -2291,9 +2321,9 @@
 
             appState.currentUserId = foundUser.id;
             if (remember) {
-                localStorage.setItem(SESSION_KEY_USER, foundUser.id);
+                safeSetStorage(localStorage, SESSION_KEY_USER, foundUser.id);
             } else {
-                sessionStorage.setItem(SESSION_KEY_USER, foundUser.id);
+                safeSetStorage(sessionStorage, SESSION_KEY_USER, foundUser.id);
             }
 
             document.getElementById('login-user-pin').value = '';
@@ -2858,9 +2888,9 @@
             if (pin === String(appState.settings.adminPin || '1234')) {
                 appState.isAdminUnlocked = true;
                 if (remember) {
-                    localStorage.setItem(SESSION_KEY_ADMIN, 'true');
+                    safeSetStorage(localStorage, SESSION_KEY_ADMIN, 'true');
                 } else {
-                    sessionStorage.setItem(SESSION_KEY_ADMIN, 'true');
+                    safeSetStorage(sessionStorage, SESSION_KEY_ADMIN, 'true');
                 }
                 closePinModal();
                 switchRole('perekap');
@@ -3674,7 +3704,7 @@
             appState.settings.namaKoor = document.getElementById('set-nama-koor').value.trim();
             appState.settings.adminPin = document.getElementById('set-admin-pin').value.trim() || '1234';
 
-            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
+            safeSetStorage(localStorage, STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
             let cloudSaved = false;
             if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
                 cloudSaved = await window.FirebaseBridge.saveSettings(appState.settings);
