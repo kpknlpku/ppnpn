@@ -169,19 +169,26 @@
             parseFirestoreDoc(docItem) {
                 const parts = docItem.name.split('/');
                 const id = parts[parts.length - 1];
-                const parsed = { id };
+                const obj = { id };
                 for (const [k, val] of Object.entries(docItem.fields || {})) {
-                    parsed[k] = this.fromFirestoreValue(val);
+                    obj[k] = this.fromFirestoreValue(val);
                 }
-                return parsed;
+                return obj;
             },
 
-            async restSetDoc(collectionName, docId, dataObj) {
+            async restSetDoc(collectionName, docId, dataObj, updateMaskFields = null) {
                 if (!this.user) return false;
                 try {
                     const token = await this.user.getIdToken();
                     const docPath = `artifacts/${this.appId}/public/data/${collectionName}/${docId}`;
-                    const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${docPath}`;
+                    let url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/${docPath}`;
+
+                    if (Array.isArray(updateMaskFields) && updateMaskFields.length > 0) {
+                        const maskQuery = updateMaskFields
+                            .map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
+                            .join('&');
+                        url += `?${maskQuery}`;
+                    }
 
                     const fields = {};
                     for (const [k, v] of Object.entries(dataObj)) {
@@ -340,8 +347,14 @@
             async updateCuti(id, updates) {
                 const connected = await this.ensureConnected();
                 if (!connected || !this.user) return false;
-                const existing = (window.appState?.rekapList || []).find(x => x.id === id) || { id };
-                return await this.restSetDoc('pengajuan_cuti', id, { ...existing, ...updates });
+                const existing = (typeof appState !== 'undefined' && Array.isArray(appState.rekapList))
+                    ? appState.rekapList.find(x => x.id === id)
+                    : null;
+                if (existing) {
+                    const merged = { ...existing, ...updates };
+                    return await this.restSetDoc('pengajuan_cuti', id, merged);
+                }
+                return await this.restSetDoc('pengajuan_cuti', id, updates, Object.keys(updates));
             },
 
             async deleteCuti(id) {
@@ -494,9 +507,6 @@
                     </div>
                     <p class="text-lg sm:text-xl font-semibold text-white leading-relaxed">
                         Untuk pengajuan cuti atau izin lainnya
-                    </p>
-                    <p class="text-xs text-blue-200 mt-2 leading-relaxed">
-                        Terhubung secara real-time di seluruh perangkat sehingga data akun, pengajuan, dan PIN Admin selalu sinkron.
                     </p>
                 </div>
                 <div class="relative z-10 mt-8 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-blue-200">
@@ -2759,6 +2769,7 @@
             }
 
             Object.assign(item, updates);
+            saveLocalBackup();
             refreshAllViews();
             updatePreview();
             showToast(`Pengajuan ${item.regCode} (${item.nama}) disahkan & QR TTE Pejabat diterbitkan.`, 'success');
