@@ -164,7 +164,7 @@
                             users.push({ id: docSnap.id, ...docSnap.data() });
                         });
                         users.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
-                        window.handleCloudUsersUpdate(users);
+                        window.handleCloudUsersUpdate(users, true);
                     }
 
                     if (cutiRes.status === 'fulfilled' && typeof window.handleCloudCutiUpdate === 'function') {
@@ -173,7 +173,7 @@
                             items.push({ id: docSnap.id, ...docSnap.data() });
                         });
                         items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-                        window.handleCloudCutiUpdate(items);
+                        window.handleCloudCutiUpdate(items, true);
                     }
                 } catch (err) {
                     console.error('[FirebaseBridge.initialSyncFetch]', err);
@@ -207,7 +207,7 @@
                     });
                     items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
                     if (typeof window.handleCloudCutiUpdate === 'function') {
-                        window.handleCloudCutiUpdate(items);
+                        window.handleCloudCutiUpdate(items, !snapshot.metadata.fromCache);
                     }
                 }, (err) => {
                     this.handleFirestoreDisconnect(err);
@@ -238,7 +238,7 @@
                     });
                     users.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
                     if (typeof window.handleCloudUsersUpdate === 'function') {
-                        window.handleCloudUsersUpdate(users);
+                        window.handleCloudUsersUpdate(users, !snapshot.metadata.fromCache);
                     }
                 }, (err) => {
                     this.handleFirestoreDisconnect(err);
@@ -247,13 +247,20 @@
 
             async saveCuti(entry) {
                 const connected = await this.ensureConnected();
-                if (!connected || !this.user) return false;
+                if (!connected || !this.user) {
+                    this.lastError = this.lastError || 'auth-not-connected';
+                    return false;
+                }
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', entry.id);
-                    await setDoc(docRef, entry, { merge: true });
+                    const writePromise = setDoc(docRef, entry, { merge: true });
+                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout-10s')), 10000));
+                    await Promise.race([writePromise, timeoutPromise]);
+                    this.lastError = '';
                     return true;
                 } catch (e) {
                     console.error('[FirebaseBridge.saveCuti]', e);
+                    this.lastError = e?.code || e?.message || 'write-failed';
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
@@ -289,13 +296,20 @@
 
             async saveUserAccount(userObj) {
                 const connected = await this.ensureConnected();
-                if (!connected || !this.user) return false;
+                if (!connected || !this.user) {
+                    this.lastError = this.lastError || 'auth-not-connected';
+                    return false;
+                }
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna', userObj.id);
-                    await setDoc(docRef, userObj, { merge: true });
+                    const writePromise = setDoc(docRef, userObj, { merge: true });
+                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout-10s')), 10000));
+                    await Promise.race([writePromise, timeoutPromise]);
+                    this.lastError = '';
                     return true;
                 } catch (e) {
                     console.error('[FirebaseBridge.saveUserAccount]', e);
+                    this.lastError = e?.code || e?.message || 'write-failed';
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
@@ -317,17 +331,24 @@
 
             async saveSettings(settings) {
                 const connected = await this.ensureConnected();
-                if (!connected || !this.user) return false;
+                if (!connected || !this.user) {
+                    this.lastError = this.lastError || 'auth-not-connected';
+                    return false;
+                }
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
                     const payload = {
                         ...settings,
                         updatedAt: new Date().toISOString()
                     };
-                    await setDoc(docRef, payload, { merge: true });
+                    const writePromise = setDoc(docRef, payload, { merge: true });
+                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('firestore-write-timeout-10s')), 10000));
+                    await Promise.race([writePromise, timeoutPromise]);
+                    this.lastError = '';
                     return true;
                 } catch (e) {
                     console.error('[FirebaseBridge.saveSettings]', e);
+                    this.lastError = e?.code || e?.message || 'write-failed';
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
@@ -1642,10 +1663,10 @@
 
         window.syncLocalFallbackToCloud = async function() {
             if (!window.FirebaseBridge || !window.FirebaseBridge.enabled) return;
-            for (const u of appState.userList) {
+            for (const u of [...appState.userList]) {
                 await window.FirebaseBridge.saveUserAccount(u);
             }
-            for (const c of appState.rekapList) {
+            for (const c of [...appState.rekapList]) {
                 await window.FirebaseBridge.saveCuti(c);
             }
             if (appState.settings && appState.settings.updatedAt) {
@@ -1797,7 +1818,7 @@
                     const noSurat = activeEntry ? (activeEntry.nomorSurat || '-') : '-';
                     const kHash = generateTteHash(`PEJABAT|${regCode}|${noSurat}|${namaKoor}|${nama}`);
                     document.getElementById('qr-pejabat-code').textContent = `TTE-${kHash}`;
-                    renderQrCode('qr-pejabat-canvas', `E-CUTI KPKNL PKU | SAH DISETUJUI OLEH: ${namaKoor} | REG: ${regCode} | KODE: TTE-${kHash}`);
+                    renderQrCode('qr-pejabat-canvas', `E-CUTI KPKNL PKU | PEJABAT: ${namaKoor} | PEMOHON: ${nama} | REG: ${regCode} | KODE: TTE-${kHash}`);
                 } else {
                     pejabatKosong.classList.remove('hidden');
                     pejabatQrBox.classList.add('hidden');
@@ -1806,11 +1827,18 @@
             }
         }
 
-        window.handleCloudCutiUpdate = function(items) {
-            const cloudIds = new Set(items.map(i => i.id));
-            const localOnly = appState.rekapList.filter(i => !cloudIds.has(i.id));
-            appState.rekapList = [...items, ...localOnly];
-            saveLocalBackup();
+        window.handleCloudCutiUpdate = function(items, fromServer = false) {
+            if (fromServer && items.length > 0) {
+                const cloudIds = new Set(items.map(i => i.id));
+                const localOnly = appState.rekapList.filter(i => !cloudIds.has(i.id));
+                appState.rekapList = [...items, ...localOnly];
+                saveLocalBackup();
+            } else if (items.length > 0) {
+                const cloudIds = new Set(items.map(i => i.id));
+                const localOnly = appState.rekapList.filter(i => !cloudIds.has(i.id));
+                appState.rekapList = [...items, ...localOnly];
+                saveLocalBackup();
+            }
             if (appState.activeLoadedEntry) {
                 const refreshed = appState.rekapList.find(x => x.id === appState.activeLoadedEntry.id);
                 if (refreshed) appState.activeLoadedEntry = refreshed;
@@ -1830,11 +1858,13 @@
             }
         };
 
-        window.handleCloudUsersUpdate = function(users) {
-            const cloudIds = new Set(users.map(u => u.id));
-            const localOnly = appState.userList.filter(u => !cloudIds.has(u.id));
-            appState.userList = [...users, ...localOnly];
-            saveLocalBackup();
+        window.handleCloudUsersUpdate = function(users, fromServer = false) {
+            if (users.length > 0) {
+                const cloudIds = new Set(users.map(u => u.id));
+                const localOnly = appState.userList.filter(u => !cloudIds.has(u.id));
+                appState.userList = [...users, ...localOnly];
+                saveLocalBackup();
+            }
             if (typeof updateUserSessionUI === 'function') updateUserSessionUI();
             if (typeof renderTabelUsers === 'function') renderTabelUsers();
             if (typeof updateStatsAndBadges === 'function') updateStatsAndBadges();
@@ -2022,6 +2052,7 @@
                 saveLocalBackup();
 
                 const ok = connected ? await window.FirebaseBridge.saveUserAccount(newUserObj) : false;
+                const errDetail = window.FirebaseBridge?.lastError || '';
 
                 document.getElementById('reg-user-nama').value = '';
                 document.getElementById('reg-user-pangkat').value = '';
@@ -2038,10 +2069,10 @@
                 if (regAlert && regAlertText) {
                     regAlertText.innerHTML = ok
                         ? `Pendaftaran akun atas nama <strong>${escapeHtml(nama)}</strong> (username: <strong class="font-mono">@${escapeHtml(username)}</strong>) berhasil disimpan ke Cloud dan berstatus <strong>Menunggu Persetujuan</strong> Admin / Perekap.`
-                        : `Pendaftaran akun atas nama <strong>${escapeHtml(nama)}</strong> (username: <strong class="font-mono">@${escapeHtml(username)}</strong>) tersimpan di perangkat ini dan akan otomatis diunggah ke Cloud saat koneksi terhubung.`;
+                        : `Pendaftaran akun atas nama <strong>${escapeHtml(nama)}</strong> tersimpan di perangkat lokal, namun <strong>gagal terkirim ke Firestore</strong> (Penyebab: <code class="bg-amber-100 px-1 rounded font-bold">${escapeHtml(errDetail || 'koneksi/rules')}</code>).`;
                     regAlert.classList.remove('hidden');
                 }
-                showToast(ok ? `Pendaftaran akun @${username} sukses tersinkron ke Cloud!` : `Akun @${username} tersimpan di perangkat (menunggu sinkron Cloud).`, ok ? 'success' : 'warning');
+                showToast(ok ? `Pendaftaran akun @${username} sukses tersinkron ke Cloud!` : `Gagal kirim ke Cloud: ${errDetail || 'periksa Rules/koneksi'}`, ok ? 'success' : 'error');
             } finally {
                 if (submitBtn) submitBtn.disabled = false;
             }
@@ -2498,7 +2529,8 @@
 
                 const ok = await window.FirebaseBridge.saveUserAccount(userObj);
                 if (!ok) {
-                    showToast('Gagal menyimpan akun user ke Cloud! Periksa Firestore Rules.', 'error');
+                    const errDetail = window.FirebaseBridge?.lastError || 'unknown';
+                    showToast(`Gagal menyimpan ke Firestore (${errDetail})! Periksa Firestore Rules / jaringan.`, 'error');
                     return;
                 }
 
@@ -3285,7 +3317,8 @@
 
                 const savedCloud = window.FirebaseBridge ? await window.FirebaseBridge.saveCuti(entry) : false;
                 if (!savedCloud) {
-                    showToast('Gagal menyimpan pengajuan ke Cloud. Periksa koneksi internet Anda.', 'error');
+                    const errDetail = window.FirebaseBridge?.lastError || 'unknown';
+                    showToast(`Gagal menyimpan pengajuan ke Firestore (${errDetail}).`, 'error');
                     return null;
                 }
 
@@ -3812,7 +3845,8 @@
 
                 const cloudSaved = window.FirebaseBridge ? await window.FirebaseBridge.saveSettings(updatedSettings) : false;
                 if (!cloudSaved) {
-                    showToast('Gagal menyimpan ke Cloud! Periksa izin Firestore Rules atau koneksi internet.', 'error');
+                    const errDetail = window.FirebaseBridge?.lastError || 'unknown';
+                    showToast(`Gagal menyimpan ke Firestore (${errDetail})!`, 'error');
                     return;
                 }
 
