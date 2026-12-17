@@ -6,7 +6,7 @@
     <title>Sistem Pengajuan & Rekap Cuti Pegawai - E-Cuti PPNPN</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter untuk UI & Tinos (Times New Roman metric-compatible) untuk Surat Resmi -->
+    <!-- Google Fonts: Inter untuk UI & Tinos untuk Surat Resmi -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
     <!-- QRCode.js untuk Tanda Tangan Elektronik (TTE) QR Barcode -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <!-- Firebase SDK (Modular v11) untuk Sinkronisasi Data Pengguna & Perekap -->
+    <!-- Firebase SDK (Modular v11) untuk Sinkronisasi Real-Time Antar Perangkat -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -28,9 +28,19 @@
             db: null,
             auth: null,
             user: null,
+            initPromise: null,
+            unsubCuti: null,
+            unsubSettings: null,
+            unsubUsers: null,
             appId: typeof __app_id !== 'undefined' ? __app_id : 'e-cuti-kpknl-pekanbaru',
 
             async init() {
+                if (this.initPromise) return this.initPromise;
+                this.initPromise = this._doInit();
+                return this.initPromise;
+            },
+
+            async _doInit() {
                 try {
                     const defaultFirebaseConfig = {
                         apiKey: "AIzaSyCdglJmrepY8fMqVnrdN8EPWouvoykI9oI",
@@ -51,19 +61,36 @@
                     const app = initializeApp(firebaseConfig);
                     this.auth = getAuth(app);
                     this.db = initializeFirestore(app, {
-                        experimentalForceLongPolling: true,
-                        useFetchStreams: false
+                        experimentalAutoDetectLongPolling: true
                     });
 
-                    const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
-                        ? signInWithCustomToken(this.auth, __initial_auth_token)
-                        : signInAnonymously(this.auth);
+                    // Gunakan sesi Auth yang sudah tersimpan di browser jika tersedia agar instan tanpa login ulang
+                    await new Promise((resolve) => {
+                        let settled = false;
+                        const done = () => {
+                            if (!settled) {
+                                settled = true;
+                                resolve();
+                            }
+                        };
+                        const unsubAuth = this.auth.onAuthStateChanged((u) => {
+                            unsubAuth();
+                            done();
+                        });
+                        setTimeout(done, 1500);
+                    });
 
-                    const authTimeout = new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error('auth-timeout')), 20000)
-                    );
+                    if (!this.auth.currentUser) {
+                        const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
+                            ? signInWithCustomToken(this.auth, __initial_auth_token)
+                            : signInAnonymously(this.auth);
 
-                    await Promise.race([authPromise, authTimeout]);
+                        const authTimeout = new Promise((_, reject) =>
+                            setTimeout(() => reject(new Error('auth-timeout')), 12000)
+                        );
+
+                        await Promise.race([authPromise, authTimeout]);
+                    }
 
                     this.user = this.auth.currentUser;
                     if (!this.user) {
@@ -71,31 +98,36 @@
                     }
 
                     this.enabled = true;
+                    this.permissionDenied = false;
                     this.lastError = '';
 
-                    const syncPromise = this.initialSyncFetch();
-                    const syncSoftTimeout = new Promise((resolve) =>
-                        setTimeout(() => resolve('slow-sync'), 20000)
-                    );
-
-                    const syncResult = await Promise.race([syncPromise, syncSoftTimeout]);
+                    // Langsung pasang listener real-time (mengambil data awal + update otomatis secara instan)
                     this.subscribeCuti();
                     this.subscribeSettings();
                     this.subscribeUsers();
 
                     if (!this.permissionDenied && this.enabled) {
                         window.dispatchEvent(new CustomEvent('storage-ready', {
-                            detail: { mode: 'cloud', status: syncResult }
+                            detail: { mode: 'cloud', status: 'realtime' }
                         }));
                     }
+                    return this.enabled;
                 } catch (err) {
                     this.enabled = false;
+                    this.initPromise = null;
                     this.lastError = err?.code || err?.message || 'offline';
                     console.error('[FirebaseBridge.init]', err);
                     window.dispatchEvent(new CustomEvent('storage-ready', {
                         detail: { mode: 'local', reason: this.lastError }
                     }));
+                    return false;
                 }
+            },
+
+            async ensureConnected() {
+                if (this.enabled && this.user) return true;
+                this.initPromise = null;
+                return await this.init();
             },
 
             async initialSyncFetch() {
@@ -152,6 +184,7 @@
                 this.lastError = err?.code || err?.message || (isPermError ? 'permission-denied' : 'disconnected');
                 if (this.enabled || isPermError) {
                     this.enabled = false;
+                    this.initPromise = null;
                     window.dispatchEvent(new CustomEvent('storage-ready', {
                         detail: { mode: 'local', reason: this.lastError }
                     }));
@@ -160,8 +193,9 @@
 
             subscribeCuti() {
                 if (!this.enabled || !this.user) return;
+                if (typeof this.unsubCuti === 'function') this.unsubCuti();
                 const colRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti');
-                onSnapshot(colRef, (snapshot) => {
+                this.unsubCuti = onSnapshot(colRef, (snapshot) => {
                     const items = [];
                     snapshot.forEach((docSnap) => {
                         items.push({ id: docSnap.id, ...docSnap.data() });
@@ -177,8 +211,9 @@
 
             subscribeSettings() {
                 if (!this.enabled || !this.user) return;
+                if (typeof this.unsubSettings === 'function') this.unsubSettings();
                 const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
-                onSnapshot(docRef, (docSnap) => {
+                this.unsubSettings = onSnapshot(docRef, (docSnap) => {
                     if (docSnap.exists() && typeof window.handleCloudSettingsUpdate === 'function') {
                         window.handleCloudSettingsUpdate(docSnap.data());
                     }
@@ -189,8 +224,9 @@
 
             subscribeUsers() {
                 if (!this.enabled || !this.user) return;
+                if (typeof this.unsubUsers === 'function') this.unsubUsers();
                 const colRef = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna');
-                onSnapshot(colRef, (snapshot) => {
+                this.unsubUsers = onSnapshot(colRef, (snapshot) => {
                     const users = [];
                     snapshot.forEach((docSnap) => {
                         users.push({ id: docSnap.id, ...docSnap.data() });
@@ -205,67 +241,78 @@
             },
 
             async saveCuti(entry) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', entry.id);
-                    await setDoc(docRef, entry);
+                    await setDoc(docRef, entry, { merge: true });
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.saveCuti]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
             },
 
             async updateCuti(id, updates) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', id);
                     await updateDoc(docRef, updates);
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.updateCuti]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
             },
 
             async deleteCuti(id) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengajuan_cuti', id);
                     await deleteDoc(docRef);
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.deleteCuti]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
             },
 
             async saveUserAccount(userObj) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna', userObj.id);
                     await setDoc(docRef, userObj, { merge: true });
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.saveUserAccount]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
             },
 
             async deleteUserAccount(id) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'akun_pengguna', id);
                     await deleteDoc(docRef);
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.deleteUserAccount]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
             },
 
             async saveSettings(settings) {
-                if (!this.enabled || !this.user) return false;
+                const connected = await this.ensureConnected();
+                if (!connected || !this.user) return false;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'pengaturan_instansi', 'utama');
                     const payload = {
@@ -275,6 +322,7 @@
                     await setDoc(docRef, payload, { merge: true });
                     return true;
                 } catch (e) {
+                    console.error('[FirebaseBridge.saveSettings]', e);
                     this.handleFirestoreDisconnect(e);
                     return false;
                 }
@@ -382,6 +430,10 @@
     </style>
 </head>
 <body class="text-slate-800 min-h-screen flex flex-col">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 no-print pointer-events-none max-w-sm"></div>
+
+    <!-- Landing Login Screen -->
     <div id="landing-login-screen" class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 flex flex-col justify-center items-center p-4 sm:p-6 no-print">
         <div class="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200/20">
             <div class="lg:col-span-5 bg-gradient-to-b from-blue-700 to-indigo-900 text-white p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
@@ -393,12 +445,15 @@
                     <p class="text-lg sm:text-xl font-semibold text-white leading-relaxed">
                         Untuk pengajuan cuti atau izin lainnya
                     </p>
+                    <p class="text-xs text-blue-200 mt-2 leading-relaxed">
+                        Terhubung secara real-time di seluruh perangkat sehingga data akun, pengajuan, dan PIN Admin selalu sinkron.
+                    </p>
                 </div>
                 <div class="relative z-10 mt-8 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-blue-200">
                     <span>KPKNL Pekanbaru</span>
-                    <span id="landing-sync-badge" class="inline-flex items-center gap-1.5 bg-black/20 px-2.5 py-1 rounded-full">
+                    <button type="button" onclick="manualCloudRefresh()" id="landing-sync-badge" title="Klik untuk sinkronisasi ulang dari Cloud" class="inline-flex items-center gap-1.5 bg-black/20 hover:bg-black/30 px-2.5 py-1 rounded-full transition cursor-pointer">
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping"></span> Menghubungkan...
-                    </span>
+                    </button>
                 </div>
             </div>
 
@@ -413,6 +468,21 @@
                     <p id="firestore-warning-desc" class="mt-0.5">Pastikan domain situs ini sudah didaftarkan di <strong>Firebase Authentication &gt; Settings &gt; Authorized domains</strong> dan aturan database di <strong>Firestore &gt; Security (Rules)</strong> sudah di-<strong>Publish</strong>.</p>
                 </div>
 
+                <div id="landing-register-success-alert" class="hidden mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2.5">
+                            <i class="fa-solid fa-circle-check text-emerald-600 text-base mt-0.5"></i>
+                            <div>
+                                <p class="font-bold text-emerald-950">Pendaftaran Akun Berhasil &amp; Tersinkron ke Cloud!</p>
+                                <p id="landing-register-success-text" class="mt-0.5 leading-relaxed text-emerald-800">Akun Anda telah terdaftar dan sedang menunggu persetujuan Admin / Perekap.</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="document.getElementById('landing-register-success-alert').classList.add('hidden')" class="text-emerald-600 hover:text-emerald-900 p-1 cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-6">
                     <button type="button" id="landing-tab-user" onclick="switchLandingTab('user')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-blue-700 shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-user"></i>
@@ -424,6 +494,7 @@
                     </button>
                 </div>
 
+                <!-- Form Login User -->
                 <div id="landing-form-user">
                     <form onsubmit="event.preventDefault(); loginFromLandingUser();" class="space-y-4">
                         <div>
@@ -479,10 +550,11 @@
                     </div>
                 </div>
 
+                <!-- Form Register User -->
                 <div id="landing-form-register" class="hidden">
                     <div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl flex items-start gap-2.5 mb-4">
                         <i class="fa-solid fa-clock mt-0.5 text-amber-600"></i>
-                        <span>Akun baru yang Anda daftarkan akan diverifikasi &amp; disetujui terlebih dahulu oleh <strong>Admin / Perekap Cuti</strong> sebelum dapat digunakan untuk login.</span>
+                        <span>Akun baru yang Anda daftarkan langsung tersimpan di Cloud dan akan diverifikasi terlebih dahulu oleh <strong>Admin / Perekap Cuti</strong> sebelum dapat digunakan untuk login di perangkat mana pun.</span>
                     </div>
 
                     <form onsubmit="event.preventDefault(); registerFromLandingUser();" class="space-y-3">
@@ -511,18 +583,19 @@
                             <button type="button" onclick="switchLandingTab('user')" class="sm:w-1/3 py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-arrow-left"></i> Kembali
                             </button>
-                            <button type="submit" class="sm:flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                            <button type="submit" id="btn-submit-register" class="sm:flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-paper-plane"></i> Ajukan Pendaftaran Akun
                             </button>
                         </div>
                     </form>
                 </div>
 
+                <!-- Form Login Admin -->
                 <div id="landing-form-admin" class="hidden">
                     <form onsubmit="event.preventDefault(); loginFromLandingAdmin();" class="space-y-4">
                         <div class="bg-indigo-50 border border-indigo-100 text-indigo-800 text-xs p-3.5 rounded-xl flex items-start gap-2.5">
                             <i class="fa-solid fa-shield-halved mt-0.5 text-indigo-600"></i>
-                            <span>Area khusus Petugas Perekap Cuti &amp; Kasubag Umum untuk verifikasi pengajuan, penerbitan QR TTE, dan pengelolaan akun user.</span>
+                            <span>Area khusus Petugas Perekap Cuti &amp; Kasubag Umum untuk verifikasi pengajuan, penerbitan QR TTE, dan pengelolaan akun user lintas perangkat.</span>
                         </div>
 
                         <div>
@@ -553,6 +626,7 @@
         </div>
     </div>
 
+    <!-- Main App Shell -->
     <div id="main-app-shell" class="hidden min-h-screen flex-col">
         <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -564,15 +638,19 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <h1 class="font-bold text-sm sm:text-lg leading-tight tracking-tight truncate">E-Cuti PPNPN</h1>
-                                <span id="sync-status-badge" class="hidden sm:inline-flex text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full items-center gap-1 shrink-0">
+                                <button type="button" onclick="manualCloudRefresh()" id="sync-status-badge" title="Klik untuk sinkronisasi manual dari Cloud" class="hidden sm:inline-flex text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full items-center gap-1 shrink-0 transition cursor-pointer">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Terhubung
-                                </span>
+                                </button>
                             </div>
                             <p id="header-subtitle" class="text-[11px] sm:text-xs text-slate-400 truncate">Portal Pengajuan Cuti PPNPN KPKNL Pekanbaru</p>
                         </div>
                     </div>
 
                     <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 p-1 rounded-xl border border-slate-700/70 shrink-0">
+                        <button type="button" onclick="manualCloudRefresh()" title="Sinkronkan data terbaru dari Cloud" class="px-2.5 py-1.5 sm:py-2 rounded-lg text-xs font-semibold text-emerald-300 hover:bg-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span class="hidden md:inline">Sinkron</span>
+                        </button>
                         <button id="role-btn-perekap" onclick="requestSwitchToPerekap()" class="hidden px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white items-center justify-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-user-shield"></i>
                             <span class="hidden md:inline">Admin / Perekap</span>
@@ -587,8 +665,7 @@
             </div>
         </header>
 
-        <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
-
+        <!-- PIN Modal Admin -->
         <div id="pin-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
             <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
                 <div class="flex items-center gap-3 text-slate-900 mb-4">
@@ -622,6 +699,7 @@
             </div>
         </div>
 
+        <!-- User Login Modal -->
         <div id="user-login-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
             <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
                 <div class="flex items-center justify-between mb-4">
@@ -662,6 +740,7 @@
             </div>
         </div>
 
+        <!-- User Change PIN Modal -->
         <div id="user-change-pin-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
             <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
                 <div class="flex items-center justify-between mb-4">
@@ -692,6 +771,7 @@
             </div>
         </div>
 
+        <!-- Manage User Modal (Admin) -->
         <div id="manage-user-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
@@ -735,12 +815,13 @@
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" onclick="closeManageUserModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Batal</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm cursor-pointer">Simpan Akun User</button>
+                        <button type="submit" id="btn-save-user-admin" class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm cursor-pointer">Simpan Akun User</button>
                     </div>
                 </form>
             </div>
         </div>
 
+        <!-- Edit Pengajuan Cuti Modal -->
         <div id="edit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 my-8">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
@@ -758,8 +839,8 @@
                     <input type="hidden" id="edit-id">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Nomor Surat Resmi</label>
-                            <input type="text" id="edit-nomor-surat" placeholder="Contoh: S-12/WKN.03/KNL.01/2026" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nomor Surat Resmi (Opsional)</label>
+                            <input type="text" id="edit-nomor-surat" placeholder="Kosongkan jika belum ada" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">Status Pengajuan</label>
@@ -810,6 +891,7 @@
             </div>
         </div>
 
+        <!-- Confirm Delete Modal -->
         <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
                 <div class="flex items-center gap-3 text-red-600 mb-3">
@@ -827,6 +909,7 @@
         </div>
 
         <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+            <!-- PORTAL PENGGUNA -->
             <div id="portal-pengguna" class="space-y-4 sm:space-y-6">
                 <div id="user-account-banner" class="bg-white rounded-2xl p-3.5 sm:px-5 sm:py-3.5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
                     <div id="user-logged-out-bar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
@@ -888,6 +971,7 @@
                     </div>
                 </div>
 
+                <!-- Subtab 1: Formulir Pengajuan Cuti -->
                 <section id="user-view-form" class="max-w-3xl mx-auto no-print">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-7">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4 sm:mb-5">
@@ -913,7 +997,7 @@
                                 </p>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap &amp; Gelar <span class="text-red-500">*</span></label>
-                                    <input type="text" id="input-nama" required placeholder="Contoh: Budi Santoso, S.T." oninput="updatePreview()" class="w-full px-3.5 py-2.5 sm:py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                                    <input type="text" id="input-nama" required placeholder="Contoh: Budi Santoso, S.T." oninput="updatePreview(); cekBentrokTanggalCutiLive();" class="w-full px-3.5 py-2.5 sm:py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
@@ -949,6 +1033,13 @@
                                     <div>
                                         <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Selesai <span class="text-red-500">*</span></label>
                                         <input type="date" id="input-selesai" required onchange="hitungHariOtomatis()" class="w-full px-3 py-2.5 sm:py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                                    </div>
+                                </div>
+                                <div id="cuti-duplicate-warning-alert" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5">
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base mt-0.5 shrink-0"></i>
+                                    <div>
+                                        <p class="font-bold text-amber-950">Peringatan: Tanggal Cuti Sudah Pernah Diajukan!</p>
+                                        <p id="cuti-duplicate-warning-text" class="mt-0.5 leading-relaxed">Anda sudah memiliki pengajuan cuti pada tanggal tersebut.</p>
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start sm:items-end">
@@ -1010,11 +1101,11 @@
                             </div>
 
                             <div class="pt-2 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-                                <button type="submit" class="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3.5 sm:py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer text-sm">
+                                <button type="submit" id="btn-submit-ajukan-cetak" class="w-full sm:flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 sm:py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer text-sm">
                                     <i class="fa-solid fa-paper-plane"></i>
                                     <span>Ajukan Cuti &amp; Cetak Surat (PDF)</span>
                                 </button>
-                                <button type="button" onclick="ajukanSaja()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 sm:py-3 px-5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer text-sm" title="Kirim pengajuan ke Perekap tanpa langsung mencetak">
+                                <button type="button" id="btn-submit-ajukan-saja" onclick="ajukanSaja()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-900 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 sm:py-3 px-5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer text-sm" title="Kirim pengajuan ke Perekap tanpa langsung mencetak">
                                     <i class="fa-solid fa-check"></i>
                                     <span>Kirim Saja</span>
                                 </button>
@@ -1023,6 +1114,7 @@
                     </div>
                 </section>
 
+                <!-- Subtab 2: Pratinjau Surat A4 -->
                 <section id="user-view-preview" class="hidden max-w-4xl mx-auto flex-col gap-3 sm:gap-4">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
                         <div class="flex items-start sm:items-center gap-2.5">
@@ -1186,6 +1278,7 @@
                     </div>
                 </section>
 
+                <!-- Subtab 3: Status Pengajuan Pengguna -->
                 <section id="user-view-status" class="hidden space-y-5 no-print">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
                         <div class="max-w-xl">
@@ -1219,6 +1312,7 @@
                 </section>
             </div>
 
+            <!-- PORTAL ADMIN / PEREKAP -->
             <div id="portal-perekap" class="hidden space-y-6 no-print">
                 <div class="bg-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div class="flex items-center gap-3.5">
@@ -1230,7 +1324,7 @@
                                 <h2 class="font-bold text-base sm:text-lg">Dasbor Admin &amp; Perekap Cuti</h2>
                                 <span class="text-[11px] bg-indigo-800 text-indigo-200 px-2.5 py-0.5 rounded-full font-medium">Mode Perekap Aktif</span>
                             </div>
-                            <p class="text-xs text-indigo-300 mt-0.5">Kelola pengajuan masuk, beri nomor surat, terbitkan QR TTE Pejabat, dan unduh rekap Excel.</p>
+                            <p class="text-xs text-indigo-300 mt-0.5">Kelola pengajuan masuk, terbitkan QR TTE Pejabat, kelola akun user, dan sinkronisasi lintas perangkat.</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -1240,6 +1334,7 @@
                         </button>
                         <button onclick="switchAdminSubtab('users')" id="admin-tab-users" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-indigo-900 text-indigo-200 hover:bg-indigo-800 transition cursor-pointer flex items-center gap-1.5">
                             <i class="fa-solid fa-users-gear"></i> Kelola User Pengguna
+                            <span id="badge-users-pending-count" class="hidden bg-amber-400 text-slate-950 font-bold text-[10px] px-1.5 py-0.5 rounded-full" title="Pendaftaran akun baru menunggu persetujuan">0</span>
                         </button>
                         <button onclick="switchAdminSubtab('settings')" id="admin-tab-settings" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-indigo-900 text-indigo-200 hover:bg-indigo-800 transition cursor-pointer flex items-center gap-1.5">
                             <i class="fa-solid fa-gear"></i> Pengaturan Kop &amp; Pejabat
@@ -1247,6 +1342,7 @@
                     </div>
                 </div>
 
+                <!-- Admin Subtab 1: Rekap Cuti -->
                 <div id="admin-view-rekap" class="space-y-6">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-3 sm:gap-4">
@@ -1328,8 +1424,24 @@
                     </div>
                 </div>
 
+                <!-- Admin Subtab 2: Kelola User Pengguna -->
                 <div id="admin-view-users" class="hidden space-y-6">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div id="admin-user-success-alert" class="hidden m-4 mb-0 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-start gap-2.5">
+                                    <i class="fa-solid fa-circle-check text-emerald-600 text-base mt-0.5"></i>
+                                    <div>
+                                        <p class="font-bold text-emerald-950">Akun User Pengguna Berhasil Disimpan &amp; Tersinkron!</p>
+                                        <p id="admin-user-success-text" class="mt-0.5 leading-relaxed text-emerald-800">Akun user baru telah ditambahkan ke daftar pengguna dan dapat langsung diakses dari perangkat lain.</p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="document.getElementById('admin-user-success-alert').classList.add('hidden')" class="text-emerald-600 hover:text-emerald-900 p-1 cursor-pointer">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
                                 <h3 class="font-bold text-base text-slate-900">Daftar Akun User Pengguna (PPNPN)</h3>
@@ -1383,10 +1495,11 @@
                     </div>
                 </div>
 
+                <!-- Admin Subtab 3: Pengaturan Kop, Pejabat & PIN -->
                 <div id="admin-view-settings" class="hidden">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 max-w-3xl">
                         <h3 class="font-bold text-lg text-slate-900">Pengaturan Kop Surat, Logo, Pejabat Penyetuju &amp; PIN</h3>
-                        <p class="text-xs text-slate-500 mt-1 mb-6">Pengaturan ini otomatis diterapkan pada seluruh formulir dan surat permohonan cuti yang dibuka oleh pegawai.</p>
+                        <p class="text-xs text-slate-500 mt-1 mb-6">Pengaturan ini otomatis tersinkronisasi ke Cloud sehingga perubahan PIN Admin dan Kop Surat langsung berlaku di seluruh perangkat.</p>
                         <form onsubmit="event.preventDefault(); simpanPengaturanAdmin();" class="space-y-5 text-sm">
                             <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                 <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">1. Logo &amp; Kop Kepala Surat Resmi</p>
@@ -1452,7 +1565,7 @@
                             </div>
 
                             <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                                <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">3. Keamanan Akses Perekap</p>
+                                <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">3. Keamanan Akses Perekap (Tersinkron Antar Perangkat)</p>
                                 <div class="max-w-xs">
                                     <label class="block text-xs font-medium text-slate-700 mb-1">PIN Login Perekap</label>
                                     <input type="text" id="set-admin-pin" required maxlength="10" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
@@ -1460,8 +1573,8 @@
                             </div>
 
                             <div class="flex justify-end">
-                                <button type="submit" class="w-full sm:w-auto justify-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer">
-                                    <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Pengaturan
+                                <button type="submit" id="btn-save-settings-admin" class="w-full sm:w-auto justify-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk"></i> Simpan &amp; Sinkron Semua Pengaturan
                                 </button>
                             </div>
                         </form>
@@ -1476,42 +1589,42 @@
     </div>
 
     <script>
-        const STORAGE_KEY_REKAP    = 'ecuti_ppnpn_rekap_v2';
-        const STORAGE_KEY_SETTINGS = 'ecuti_ppnpn_settings_v2';
-        const STORAGE_KEY_USERS    = 'ecuti_ppnpn_users_v2';
-        const SESSION_KEY_ADMIN    = 'ecuti_ppnpn_admin_session_v2';
-        const SESSION_KEY_USER     = 'ecuti_ppnpn_user_session_v2';
-        const KUOTA_CUTI_TAHUNAN   = 12;
+        const SESSION_KEY_ADMIN  = 'ecuti_ppnpn_admin_session_v2';
+        const SESSION_KEY_USER   = 'ecuti_ppnpn_user_session_v2';
+        const KUOTA_CUTI_TAHUNAN = 12;
 
-        function safeGetStorage(storageObj, key) {
+        function safeGetSession(key) {
             try {
-                return storageObj.getItem(key);
+                return sessionStorage.getItem(key);
             } catch (e) {
                 return null;
             }
         }
 
-        function safeSetStorage(storageObj, key, val) {
+        function safeSetSession(key, val) {
             try {
-                storageObj.setItem(key, val);
+                sessionStorage.setItem(key, val);
             } catch (e) {}
         }
 
-        function safeRemoveStorage(storageObj, key) {
+        function safeRemoveSession(key) {
             try {
-                storageObj.removeItem(key);
+                sessionStorage.removeItem(key);
             } catch (e) {}
         }
 
         const appState = {
             role: 'pengguna',
             mobilePreviewZoom: 'fit',
-            isAdminUnlocked: safeGetStorage(localStorage, SESSION_KEY_ADMIN) === 'true' || safeGetStorage(sessionStorage, SESSION_KEY_ADMIN) === 'true',
-            currentUserId: safeGetStorage(localStorage, SESSION_KEY_USER) || safeGetStorage(sessionStorage, SESSION_KEY_USER) || null,
+            isAdminUnlocked: safeGetSession(SESSION_KEY_ADMIN) === 'true',
+            currentUserId: safeGetSession(SESSION_KEY_USER) || null,
             rekapList: [],
             userList: [],
             activeLoadedEntry: null,
             pendingConfirmCallback: null,
+            isSubmittingCuti: false,
+            lastSubmittedSignature: '',
+            lastSubmittedAt: 0,
             settings: {
                 kop1: 'KEMENTERIAN KEUANGAN REPUBLIK INDONESIA',
                 kop2: 'DIREKTORAT JENDERAL KEKAYAAN NEGARA',
@@ -1570,6 +1683,16 @@
             return String(num);
         }
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function generateTteHash(rawString) {
             let hash = 2166136261;
             for (let i = 0; i < rawString.length; i++) {
@@ -1596,12 +1719,12 @@
         }
 
         function updateQrSignatures() {
-            const nama = document.getElementById('input-nama').value.trim() || 'Pemohon';
-            const mulai = document.getElementById('input-mulai').value || getTodayISO();
-            const selesai = document.getElementById('input-selesai').value || getTodayISO();
-            const namaKoor = document.getElementById('input-nama-koor').value.trim() || 'Pejabat Penyetuju';
-            const useTtePemohon = document.getElementById('chk-tte-pemohon').checked;
-            const previewTtePejabat = document.getElementById('chk-tte-pejabat-preview').checked;
+            const nama = document.getElementById('input-nama')?.value.trim() || 'Pemohon';
+            const mulai = document.getElementById('input-mulai')?.value || getTodayISO();
+            const selesai = document.getElementById('input-selesai')?.value || getTodayISO();
+            const namaKoor = document.getElementById('input-nama-koor')?.value.trim() || 'Pejabat Penyetuju';
+            const useTtePemohon = document.getElementById('chk-tte-pemohon')?.checked;
+            const previewTtePejabat = document.getElementById('chk-tte-pejabat-preview')?.checked;
 
             const activeEntry = appState.activeLoadedEntry;
             const regCode = activeEntry ? activeEntry.regCode : 'DRAFT-ECUTI';
@@ -1609,54 +1732,81 @@
 
             const pemohonKosong = document.getElementById('ttd-pemohon-kosong');
             const pemohonQrBox = document.getElementById('ttd-pemohon-qr-box');
-            if (useTtePemohon) {
-                pemohonKosong.classList.add('hidden');
-                pemohonQrBox.classList.remove('hidden');
-                pemohonQrBox.classList.add('flex');
-                const pHash = generateTteHash(`PEMOHON|${regCode}|${nama}|${mulai}|${selesai}`);
-                document.getElementById('qr-pemohon-code').textContent = `TTE-${pHash}`;
-                renderQrCode('qr-pemohon-canvas', `E-CUTI KPKNL PKU | PEMOHON: ${nama} | REG: ${regCode} | KODE: TTE-${pHash}`);
-            } else {
-                pemohonKosong.classList.remove('hidden');
-                pemohonQrBox.classList.add('hidden');
-                pemohonQrBox.classList.remove('flex');
+            if (pemohonKosong && pemohonQrBox) {
+                if (useTtePemohon) {
+                    pemohonKosong.classList.add('hidden');
+                    pemohonQrBox.classList.remove('hidden');
+                    pemohonQrBox.classList.add('flex');
+                    const pHash = generateTteHash(`PEMOHON|${regCode}|${nama}|${mulai}|${selesai}`);
+                    document.getElementById('qr-pemohon-code').textContent = `TTE-${pHash}`;
+                    renderQrCode('qr-pemohon-canvas', `E-CUTI KPKNL PKU | PEMOHON: ${nama} | REG: ${regCode} | KODE: TTE-${pHash}`);
+                } else {
+                    pemohonKosong.classList.remove('hidden');
+                    pemohonQrBox.classList.add('hidden');
+                    pemohonQrBox.classList.remove('flex');
+                }
             }
 
             const pejabatKosong = document.getElementById('ttd-pejabat-kosong');
             const pejabatQrBox = document.getElementById('ttd-pejabat-qr-box');
-            if (isApproved || (appState.isAdminUnlocked && previewTtePejabat)) {
-                pejabatKosong.classList.add('hidden');
-                pejabatQrBox.classList.remove('hidden');
-                pejabatQrBox.classList.add('flex');
-                const noSurat = activeEntry ? (activeEntry.nomorSurat || '-') : '-';
-                const kHash = generateTteHash(`PEJABAT|${regCode}|${noSurat}|${namaKoor}|${nama}`);
-                document.getElementById('qr-pejabat-code').textContent = `TTE-${kHash}`;
-                renderQrCode('qr-pejabat-canvas', `E-CUTI KPKNL PKU | SAH DISETUJUI OLEH: ${namaKoor} | REG: ${regCode} | KODE: TTE-${kHash}`);
-            } else {
-                pejabatKosong.classList.remove('hidden');
-                pejabatQrBox.classList.add('hidden');
-                pejabatQrBox.classList.remove('flex');
+            if (pejabatKosong && pejabatQrBox) {
+                if (isApproved || (appState.isAdminUnlocked && previewTtePejabat)) {
+                    pejabatKosong.classList.add('hidden');
+                    pejabatQrBox.classList.remove('hidden');
+                    pejabatQrBox.classList.add('flex');
+                    const noSurat = activeEntry ? (activeEntry.nomorSurat || '-') : '-';
+                    const kHash = generateTteHash(`PEJABAT|${regCode}|${noSurat}|${namaKoor}|${nama}`);
+                    document.getElementById('qr-pejabat-code').textContent = `TTE-${kHash}`;
+                    renderQrCode('qr-pejabat-canvas', `E-CUTI KPKNL PKU | SAH DISETUJUI OLEH: ${namaKoor} | REG: ${regCode} | KODE: TTE-${kHash}`);
+                } else {
+                    pejabatKosong.classList.remove('hidden');
+                    pejabatQrBox.classList.add('hidden');
+                    pejabatQrBox.classList.remove('flex');
+                }
             }
         }
 
         window.handleCloudCutiUpdate = function(items) {
             appState.rekapList = items;
-            safeSetStorage(localStorage, STORAGE_KEY_REKAP, JSON.stringify(items));
+            if (appState.activeLoadedEntry) {
+                const refreshed = items.find(x => x.id === appState.activeLoadedEntry.id);
+                if (refreshed) appState.activeLoadedEntry = refreshed;
+            }
             if (typeof refreshAllViews === 'function') refreshAllViews();
+            if (typeof updatePreview === 'function') updatePreview();
+            if (typeof cekBentrokTanggalCutiLive === 'function') cekBentrokTanggalCutiLive();
         };
 
         window.handleCloudSettingsUpdate = function(newSettings) {
             appState.settings = { ...appState.settings, ...newSettings };
-            safeSetStorage(localStorage, STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
             if (typeof applySettingsToUI === 'function') applySettingsToUI();
+            const settingsView = document.getElementById('admin-view-settings');
+            if (settingsView && !settingsView.classList.contains('hidden')) {
+                populateSettingsForm();
+            }
         };
 
         window.handleCloudUsersUpdate = function(users) {
             appState.userList = users;
-            safeSetStorage(localStorage, STORAGE_KEY_USERS, JSON.stringify(users));
             if (typeof updateUserSessionUI === 'function') updateUserSessionUI();
             if (typeof renderTabelUsers === 'function') renderTabelUsers();
+            if (typeof updateStatsAndBadges === 'function') updateStatsAndBadges();
         };
+
+        async function manualCloudRefresh() {
+            if (!window.FirebaseBridge) return;
+            showToast('Menyinkronkan data terbaru dari Cloud...', 'info');
+            const connected = await window.FirebaseBridge.ensureConnected();
+            if (connected) {
+                await window.FirebaseBridge.initialSyncFetch();
+                window.FirebaseBridge.subscribeCuti();
+                window.FirebaseBridge.subscribeSettings();
+                window.FirebaseBridge.subscribeUsers();
+                showToast('Data berhasil disinkronkan dari Cloud!', 'success');
+            } else {
+                showToast('Gagal terhubung ke Cloud. Periksa koneksi internet Anda.', 'error');
+            }
+        }
 
         window.addEventListener('storage-ready', (e) => {
             const badge = document.getElementById('sync-status-badge');
@@ -1674,14 +1824,14 @@
                 const isUnauthDomain = reason.includes('unauthorized-domain');
                 const statusLabel = isUnauthDomain
                     ? 'Domain Belum Diizinkan'
-                    : (isPerm ? 'Izin Cloud Ditolak' : `Mode Lokal (${reason || 'offline'})`);
+                    : (isPerm ? 'Izin Cloud Ditolak' : `Offline (${reason || 'terputus'})`);
 
                 if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
                 if (landingBadge) landingBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> ${escapeHtml(statusLabel)}`;
 
                 if (rulesWarning && (isPerm || isUnauthDomain)) {
                     if (isUnauthDomain) {
-                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-globe text-red-600"></i> Domain GitHub Pages Belum Terdaftar di Firebase`;
+                        if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-globe text-red-600"></i> Domain Belum Terdaftar di Firebase`;
                         if (warningDesc) warningDesc.innerHTML = `Tambahkan domain <code class="bg-red-100 px-1 rounded font-bold">${escapeHtml(window.location.hostname)}</code> ke <strong>Firebase Console &gt; Authentication &gt; Settings &gt; Authorized domains</strong>, lalu muat ulang halaman ini.`;
                     } else {
                         if (warningTitle) warningTitle.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-600"></i> Izin Database Cloud Ditolak (Firestore Rules)`;
@@ -1689,35 +1839,8 @@
                     }
                     rulesWarning.classList.remove('hidden');
                 }
-                loadFromLocalFallback();
             }
         });
-
-        function loadFromLocalFallback() {
-            try {
-                const rawRekap = safeGetStorage(localStorage, STORAGE_KEY_REKAP);
-                if (rawRekap) appState.rekapList = JSON.parse(rawRekap);
-
-                const rawSettings = safeGetStorage(localStorage, STORAGE_KEY_SETTINGS);
-                if (rawSettings) appState.settings = { ...appState.settings, ...JSON.parse(rawSettings) };
-
-                const rawUsers = safeGetStorage(localStorage, STORAGE_KEY_USERS);
-                if (rawUsers) appState.userList = JSON.parse(rawUsers);
-            } catch (e) {
-                console.warn('Gagal membaca localStorage:', e);
-            }
-            applySettingsToUI();
-            updateUserSessionUI();
-            refreshAllViews();
-        }
-
-        function saveRekapLocal() {
-            safeSetStorage(localStorage, STORAGE_KEY_REKAP, JSON.stringify(appState.rekapList));
-        }
-
-        function saveUsersLocal() {
-            safeSetStorage(localStorage, STORAGE_KEY_USERS, JSON.stringify(appState.userList));
-        }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -1742,7 +1865,7 @@
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateY(8px)';
                 setTimeout(() => toast.remove(), 300);
-            }, 3400);
+            }, 3800);
         }
 
         function showLandingLogin() {
@@ -1806,6 +1929,7 @@
             const pangkat = document.getElementById('reg-user-pangkat').value.trim() || '-';
             const username = document.getElementById('reg-user-username').value.trim().toLowerCase().replace(/\s+/g, '');
             const pin = document.getElementById('reg-user-pin').value.trim();
+            const submitBtn = document.getElementById('btn-submit-register');
 
             if (!nama || !username || !pin) {
                 showToast('Nama lengkap, Username, dan PIN wajib diisi.', 'warning');
@@ -1816,55 +1940,76 @@
                 return;
             }
 
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.initialSyncFetch();
-            }
+            if (submitBtn) submitBtn.disabled = true;
 
-            const exists = appState.userList.find(u => (u.username || '').toLowerCase() === username);
-            if (exists) {
-                showToast('Username sudah terdaftar. Silakan gunakan username lain.', 'error');
-                return;
-            }
-
-            const newUserObj = {
-                id: 'USR-' + Date.now(),
-                nama,
-                pangkat,
-                username,
-                pin,
-                aktif: false,
-                statusAkun: 'pending',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-
-            appState.userList.push(newUserObj);
-            saveUsersLocal();
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                const ok = await window.FirebaseBridge.saveUserAccount(newUserObj);
-                if (!ok) {
-                    showToast('Gagal menyimpan ke Cloud! Periksa izin Firestore Rules.', 'error');
+            try {
+                const connected = window.FirebaseBridge ? await window.FirebaseBridge.ensureConnected() : false;
+                if (!connected) {
+                    showToast('Koneksi Cloud belum siap! Pastikan internet aktif dan Firestore Rules sudah dipublikasikan.', 'error');
                     return;
                 }
-            } else {
-                showToast('Cloud belum aktif. Akun hanya tersimpan di perangkat ini.', 'warning');
-                return;
+
+                // Jika daftar user lokal masih kosong, sinkron sekali sebelum cek duplikat
+                if (appState.userList.length === 0) {
+                    await window.FirebaseBridge.initialSyncFetch();
+                }
+
+                const exists = appState.userList.find(u => (u.username || '').toLowerCase() === username);
+                if (exists) {
+                    showToast('Username sudah terdaftar. Silakan gunakan username lain.', 'error');
+                    return;
+                }
+
+                const newUserObj = {
+                    id: 'USR-' + Date.now(),
+                    nama,
+                    pangkat,
+                    username,
+                    pin,
+                    aktif: false,
+                    statusAkun: 'pending',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+
+                const ok = await window.FirebaseBridge.saveUserAccount(newUserObj);
+                if (!ok) {
+                    showToast('Gagal menyimpan pendaftaran ke Cloud! Periksa izin Firestore Rules.', 'error');
+                    return;
+                }
+
+                if (!appState.userList.some(u => u.id === newUserObj.id)) {
+                    appState.userList.push(newUserObj);
+                }
+
+                document.getElementById('reg-user-nama').value = '';
+                document.getElementById('reg-user-pangkat').value = '';
+                document.getElementById('reg-user-username').value = '';
+                document.getElementById('reg-user-pin').value = '';
+
+                renderTabelUsers();
+                updateStatsAndBadges();
+                switchLandingTab('user');
+                document.getElementById('landing-user-username').value = username;
+
+                const regAlert = document.getElementById('landing-register-success-alert');
+                const regAlertText = document.getElementById('landing-register-success-text');
+                if (regAlert && regAlertText) {
+                    regAlertText.innerHTML = `Pendaftaran akun atas nama <strong>${escapeHtml(nama)}</strong> (username: <strong class="font-mono">@${escapeHtml(username)}</strong>) berhasil disimpan ke Cloud dan berstatus <strong>Menunggu Persetujuan</strong> Admin / Perekap.`;
+                    regAlert.classList.remove('hidden');
+                }
+                showToast(`Pendaftaran akun @${username} sukses! Menunggu persetujuan Admin / Perekap.`, 'success');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
             }
-
-            document.getElementById('reg-user-nama').value = '';
-            document.getElementById('reg-user-pangkat').value = '';
-            document.getElementById('reg-user-username').value = '';
-            document.getElementById('reg-user-pin').value = '';
-
-            renderTabelUsers();
-            switchLandingTab('user');
-            document.getElementById('landing-user-username').value = username;
-            showToast('Pendaftaran tersimpan di Cloud! Menunggu persetujuan Admin/Perekap.', 'success');
         }
 
         async function loginFromLandingUser() {
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.initialSyncFetch();
+            if (window.FirebaseBridge) {
+                const connected = await window.FirebaseBridge.ensureConnected();
+                if (connected && appState.userList.length === 0) {
+                    await window.FirebaseBridge.initialSyncFetch();
+                }
             }
 
             const usernameInput = document.getElementById('landing-user-username').value.trim().toLowerCase();
@@ -1902,9 +2047,7 @@
 
             appState.currentUserId = foundUser.id;
             if (remember) {
-                safeSetStorage(localStorage, SESSION_KEY_USER, foundUser.id);
-            } else {
-                safeSetStorage(sessionStorage, SESSION_KEY_USER, foundUser.id);
+                safeSetSession(SESSION_KEY_USER, foundUser.id);
             }
 
             document.getElementById('landing-user-pin').value = '';
@@ -1924,8 +2067,11 @@
         }
 
         async function loginFromLandingAdmin() {
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.initialSyncFetch();
+            if (window.FirebaseBridge) {
+                const connected = await window.FirebaseBridge.ensureConnected();
+                if (connected && !appState.settings.updatedAt) {
+                    await window.FirebaseBridge.initialSyncFetch();
+                }
             }
 
             const pinInput = document.getElementById('landing-admin-pin').value.trim();
@@ -1939,9 +2085,7 @@
 
             appState.isAdminUnlocked = true;
             if (remember) {
-                safeSetStorage(localStorage, SESSION_KEY_ADMIN, 'true');
-            } else {
-                safeSetStorage(sessionStorage, SESSION_KEY_ADMIN, 'true');
+                safeSetSession(SESSION_KEY_ADMIN, 'true');
             }
 
             document.getElementById('landing-admin-pin').value = '';
@@ -1952,13 +2096,11 @@
         function handleNavbarLogout() {
             if (appState.isAdminUnlocked) {
                 appState.isAdminUnlocked = false;
-                safeRemoveStorage(localStorage, SESSION_KEY_ADMIN);
-                safeRemoveStorage(sessionStorage, SESSION_KEY_ADMIN);
+                safeRemoveSession(SESSION_KEY_ADMIN);
             }
             if (appState.currentUserId) {
                 appState.currentUserId = null;
-                safeRemoveStorage(localStorage, SESSION_KEY_USER);
-                safeRemoveStorage(sessionStorage, SESSION_KEY_USER);
+                safeRemoveSession(SESSION_KEY_USER);
             }
             appState.activeLoadedEntry = null;
             resetFormPegawai();
@@ -2102,8 +2244,11 @@
         }
 
         async function loginUserAccount() {
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.initialSyncFetch();
+            if (window.FirebaseBridge) {
+                const connected = await window.FirebaseBridge.ensureConnected();
+                if (connected) {
+                    await window.FirebaseBridge.initialSyncFetch();
+                }
             }
 
             const usernameInput = document.getElementById('login-user-username').value.trim().toLowerCase();
@@ -2132,9 +2277,7 @@
 
             appState.currentUserId = foundUser.id;
             if (remember) {
-                safeSetStorage(localStorage, SESSION_KEY_USER, foundUser.id);
-            } else {
-                safeSetStorage(sessionStorage, SESSION_KEY_USER, foundUser.id);
+                safeSetSession(SESSION_KEY_USER, foundUser.id);
             }
 
             document.getElementById('login-user-pin').value = '';
@@ -2176,17 +2319,16 @@
                 return;
             }
 
-            user.pin = newPin;
-            saveUsersLocal();
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                const ok = await window.FirebaseBridge.saveUserAccount(user);
-                if (!ok) {
-                    showToast('Gagal menyimpan PIN baru ke Cloud! Periksa Firestore Rules.', 'error');
-                    return;
-                }
+            const updatedUser = { ...user, pin: newPin, updatedAt: new Date().toISOString() };
+            const ok = window.FirebaseBridge ? await window.FirebaseBridge.saveUserAccount(updatedUser) : false;
+            if (!ok) {
+                showToast('Gagal menyimpan PIN baru ke Cloud! Periksa koneksi/Firestore Rules.', 'error');
+                return;
             }
+
+            user.pin = newPin;
             closeChangeUserPinModal();
-            showToast('PIN akun Anda berhasil diperbarui.', 'success');
+            showToast('PIN akun Anda berhasil diperbarui & tersinkron ke Cloud.', 'success');
         }
 
         function openConfirmModal(text, onConfirm) {
@@ -2274,56 +2416,73 @@
             const statusVal = document.getElementById('manage-user-aktif').value;
             const aktif = statusVal === 'true';
             const statusAkun = statusVal === 'pending' ? 'pending' : (aktif ? 'active' : 'inactive');
+            const saveBtn = document.getElementById('btn-save-user-admin');
 
             if (!nama || !username || !pin) {
                 showToast('Nama, Username, dan PIN wajib diisi.', 'warning');
                 return;
             }
 
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
+            if (saveBtn) saveBtn.disabled = true;
+
+            try {
+                const connected = window.FirebaseBridge ? await window.FirebaseBridge.ensureConnected() : false;
+                if (!connected) {
+                    showToast('Cloud belum terhubung. Tidak dapat menyimpan akun user ke server.', 'error');
+                    return;
+                }
+
                 await window.FirebaseBridge.initialSyncFetch();
-            }
 
-            const duplicate = appState.userList.find(u => (u.username || '').toLowerCase() === username && u.id !== existingId);
-            if (duplicate) {
-                showToast('Username sudah digunakan pegawai lain.', 'error');
-                return;
-            }
+                const duplicate = appState.userList.find(u => (u.username || '').toLowerCase() === username && u.id !== existingId);
+                if (duplicate) {
+                    showToast('Username sudah digunakan pegawai lain.', 'error');
+                    return;
+                }
 
-            const userObj = {
-                id: existingId || ('USR-' + Date.now()),
-                nama,
-                pangkat,
-                username,
-                pin,
-                aktif,
-                statusAkun,
-                updatedAt: new Date().toISOString()
-            };
+                const existingUser = existingId ? appState.userList.find(u => u.id === existingId) : null;
+                const userObj = {
+                    id: existingId || ('USR-' + Date.now()),
+                    nama,
+                    pangkat,
+                    username,
+                    pin,
+                    aktif,
+                    statusAkun,
+                    createdAt: existingUser?.createdAt || new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
 
-            const idx = appState.userList.findIndex(u => u.id === userObj.id);
-            if (idx >= 0) {
-                appState.userList[idx] = userObj;
-            } else {
-                appState.userList.push(userObj);
-            }
-
-            saveUsersLocal();
-
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
                 const ok = await window.FirebaseBridge.saveUserAccount(userObj);
                 if (!ok) {
                     showToast('Gagal menyimpan akun user ke Cloud! Periksa Firestore Rules.', 'error');
                     return;
                 }
-            } else {
-                showToast('Cloud belum aktif. Perubahan hanya tersimpan lokal.', 'warning');
-                return;
-            }
 
-            closeManageUserModal();
-            renderTabelUsers();
-            showToast('Akun user pengguna tersimpan ke Cloud.', 'success');
+                const idx = appState.userList.findIndex(u => u.id === userObj.id);
+                if (idx >= 0) {
+                    appState.userList[idx] = userObj;
+                } else {
+                    appState.userList.push(userObj);
+                }
+
+                closeManageUserModal();
+                renderTabelUsers();
+                updateStatsAndBadges();
+
+                const adminUserAlert = document.getElementById('admin-user-success-alert');
+                const adminUserAlertText = document.getElementById('admin-user-success-text');
+                const statusLabel = statusAkun === 'pending'
+                    ? 'Menunggu Persetujuan Admin'
+                    : (aktif ? 'Aktif (Dapat Login di Semua Perangkat)' : 'Nonaktif');
+                if (adminUserAlert && adminUserAlertText) {
+                    adminUserAlertText.innerHTML = `Akun user <strong>${escapeHtml(nama)}</strong> (<span class="font-mono font-semibold">@${escapeHtml(username)}</span>) berhasil ${existingId ? 'diperbarui' : 'ditambahkan'} ke Cloud dengan status <strong>${statusLabel}</strong>.`;
+                    adminUserAlert.classList.remove('hidden');
+                }
+                showToast(existingId ? `Berhasil memperbarui akun @${username} ke Cloud.` : `Berhasil menambahkan akun @${username} ke Cloud!`, 'success');
+            } finally {
+                if (saveBtn) saveBtn.disabled = false;
+            }
         }
 
         function renderTabelUsers() {
@@ -2464,51 +2623,44 @@
         async function approveUserFromAdmin(userId) {
             const user = appState.userList.find(u => u.id === userId);
             if (!user) return;
-            user.aktif = true;
-            user.statusAkun = 'active';
-            user.updatedAt = new Date().toISOString();
-            saveUsersLocal();
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                const ok = await window.FirebaseBridge.saveUserAccount(user);
-                if (!ok) {
-                    showToast('Gagal menyetujui akun di Cloud! Periksa Firestore Rules.', 'error');
-                    return;
-                }
+            const updatedUser = {
+                ...user,
+                aktif: true,
+                statusAkun: 'active',
+                updatedAt: new Date().toISOString()
+            };
+            const ok = window.FirebaseBridge ? await window.FirebaseBridge.saveUserAccount(updatedUser) : false;
+            if (!ok) {
+                showToast('Gagal menyetujui akun di Cloud! Periksa Firestore Rules.', 'error');
+                return;
             }
+            Object.assign(user, updatedUser);
             renderTabelUsers();
-            showToast(`Akun "${user.nama}" (@${user.username}) disetujui & tersimpan di Cloud.`, 'success');
-        }
-
-        function generateDefaultNomorSurat(entry) {
-            const year = String(entry.mulai || entry.tglSurat || getTodayISO()).slice(0, 4);
-            const approvedCount = appState.rekapList.filter(x => x.status === 'Disetujui / Terverifikasi').length + 1;
-            return `S-${approvedCount}/WKN.03/KNL.01/${year}`;
+            updateStatsAndBadges();
+            showToast(`Akun "${user.nama}" (@${user.username}) disetujui & tersinkron ke Cloud.`, 'success');
         }
 
         async function sahkanPengajuanCepat(id) {
             const item = appState.rekapList.find(x => x.id === id);
             if (!item) return;
 
-            const nomorSurat = (!item.nomorSurat || item.nomorSurat === '-')
-                ? generateDefaultNomorSurat(item)
-                : item.nomorSurat;
-
             const updates = {
                 status: 'Disetujui / Terverifikasi',
-                nomorSurat,
+                nomorSurat: (item.nomorSurat && item.nomorSurat !== '-') ? item.nomorSurat : '-',
                 approvedAt: new Date().toISOString(),
                 approvedBy: appState.settings.namaKoor || appState.settings.jabatanKoor || 'Admin / Perekap'
             };
 
+            const ok = window.FirebaseBridge ? await window.FirebaseBridge.updateCuti(id, updates) : false;
+            if (!ok) {
+                showToast('Gagal mengesahkan pengajuan ke Cloud. Periksa koneksi internet.', 'error');
+                return;
+            }
+
             Object.assign(item, updates);
-            saveRekapLocal();
             refreshAllViews();
             updatePreview();
             showToast(`Pengajuan ${item.regCode} (${item.nama}) disahkan & QR TTE Pejabat diterbitkan.`, 'success');
-
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.updateCuti(id, updates);
-            }
         }
 
         function openEditModal(id) {
@@ -2547,11 +2699,7 @@
             if (!item) return;
 
             const status = document.getElementById('edit-status').value;
-            let nomorSurat = document.getElementById('edit-nomor-surat').value.trim();
-            if (!nomorSurat) {
-                nomorSurat = status === 'Disetujui / Terverifikasi' ? generateDefaultNomorSurat(item) : '-';
-            }
-
+            const nomorSurat = document.getElementById('edit-nomor-surat').value.trim() || '-';
             const nama = document.getElementById('edit-nama').value.trim();
             const pangkat = document.getElementById('edit-pangkat').value.trim() || '-';
             const mulai = document.getElementById('edit-mulai').value;
@@ -2580,16 +2728,17 @@
                 updates.approvedAt = new Date().toISOString();
             }
 
+            const ok = window.FirebaseBridge ? await window.FirebaseBridge.updateCuti(id, updates) : false;
+            if (!ok) {
+                showToast('Gagal menyimpan perubahan ke Cloud. Periksa koneksi internet.', 'error');
+                return;
+            }
+
             Object.assign(item, updates);
-            saveRekapLocal();
             closeEditModal();
             refreshAllViews();
             updatePreview();
-            showToast(`Perubahan pengajuan ${item.regCode} berhasil disimpan.`, 'success');
-
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.updateCuti(id, updates);
-            }
+            showToast(`Perubahan pengajuan ${item.regCode} tersinkron ke Cloud.`, 'success');
         }
 
         async function kirimLupaPinAdmin() {
@@ -2634,14 +2783,16 @@
         function confirmDeleteUser(userId) {
             const user = appState.userList.find(u => u.id === userId);
             if (!user) return;
-            openConfirmModal(`Hapus akun user "${user.nama}" (@${user.username})?`, async () => {
-                appState.userList = appState.userList.filter(u => u.id !== userId);
-                saveUsersLocal();
-                renderTabelUsers();
-                showToast('Akun user pengguna dihapus.', 'info');
-                if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                    await window.FirebaseBridge.deleteUserAccount(userId);
+            openConfirmModal(`Hapus akun user "${user.nama}" (@${user.username}) dari Cloud?`, async () => {
+                const ok = window.FirebaseBridge ? await window.FirebaseBridge.deleteUserAccount(userId) : false;
+                if (!ok) {
+                    showToast('Gagal menghapus akun dari Cloud.', 'error');
+                    return;
                 }
+                appState.userList = appState.userList.filter(u => u.id !== userId);
+                renderTabelUsers();
+                updateStatsAndBadges();
+                showToast('Akun user pengguna dihapus dari Cloud.', 'info');
             });
         }
 
@@ -2649,7 +2800,6 @@
             appState.role = targetRole;
             const portalPengguna = document.getElementById('portal-pengguna');
             const portalPerekap = document.getElementById('portal-perekap');
-            const btnPengguna = document.getElementById('role-btn-pengguna');
             const btnPerekap = document.getElementById('role-btn-perekap');
             const headerIconBox = document.getElementById('header-icon-box');
             const headerSubtitle = document.getElementById('header-subtitle');
@@ -2657,12 +2807,11 @@
             if (targetRole === 'perekap' && appState.isAdminUnlocked) {
                 if (portalPengguna) portalPengguna.classList.add('hidden');
                 if (portalPerekap) portalPerekap.classList.remove('hidden');
-                if (btnPengguna) btnPengguna.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center justify-center gap-2 cursor-pointer';
                 if (btnPerekap) {
                     btnPerekap.classList.remove('hidden');
-                    btnPerekap.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2 cursor-pointer';
+                    btnPerekap.className = 'px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-1.5 cursor-pointer';
                 }
-                if (headerIconBox) headerIconBox.className = 'bg-indigo-600 p-2 rounded-xl text-white transition-colors';
+                if (headerIconBox) headerIconBox.className = 'bg-indigo-600 p-2 rounded-xl text-white transition-colors shrink-0';
                 if (headerSubtitle) headerSubtitle.textContent = 'Dasbor Admin & Perekap Cuti KPKNL Pekanbaru';
                 renderTabelRekap();
                 renderTabelUsers();
@@ -2670,16 +2819,15 @@
                 appState.role = 'pengguna';
                 if (portalPerekap) portalPerekap.classList.add('hidden');
                 if (portalPengguna) portalPengguna.classList.remove('hidden');
-                if (btnPengguna) btnPengguna.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-blue-600 text-white shadow-sm flex items-center justify-center gap-2 cursor-pointer';
                 if (btnPerekap) {
                     if (appState.isAdminUnlocked) {
                         btnPerekap.classList.remove('hidden');
-                        btnPerekap.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center justify-center gap-2 cursor-pointer';
+                        btnPerekap.className = 'px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer';
                     } else {
                         btnPerekap.classList.add('hidden');
                     }
                 }
-                if (headerIconBox) headerIconBox.className = 'bg-blue-600 p-2 rounded-xl text-white transition-colors';
+                if (headerIconBox) headerIconBox.className = 'bg-blue-600 p-2 rounded-xl text-white transition-colors shrink-0';
                 if (headerSubtitle) headerSubtitle.textContent = 'Portal Pengajuan Cuti PPNPN KPKNL Pekanbaru';
             }
             updateTtePejabatAccessControl();
@@ -2713,9 +2861,7 @@
             if (pin === String(appState.settings.adminPin || '1234')) {
                 appState.isAdminUnlocked = true;
                 if (remember) {
-                    safeSetStorage(localStorage, SESSION_KEY_ADMIN, 'true');
-                } else {
-                    safeSetStorage(sessionStorage, SESSION_KEY_ADMIN, 'true');
+                    safeSetSession(SESSION_KEY_ADMIN, 'true');
                 }
                 closePinModal();
                 switchRole('perekap');
@@ -2883,6 +3029,64 @@
                 }
             }
             updatePreview();
+            cekBentrokTanggalCutiLive();
+        }
+
+        function cariPengajuanTanggalBentrok(nama, mulai, selesai, loggedUser = null) {
+            if (!mulai || !selesai) return null;
+            const start = mulai <= selesai ? mulai : selesai;
+            const end = mulai <= selesai ? selesai : mulai;
+            const normNama = (nama || '').trim().toLowerCase();
+
+            return appState.rekapList.find(item => {
+                if (item.status === 'Ditolak') return false;
+
+                let isSamePerson = false;
+                if (loggedUser) {
+                    if (item.userId && loggedUser.id && item.userId === loggedUser.id) isSamePerson = true;
+                    else if (item.username && loggedUser.username && item.username.trim().toLowerCase() === loggedUser.username.trim().toLowerCase()) isSamePerson = true;
+                }
+                if (!isSamePerson && normNama && (item.nama || '').trim().toLowerCase() === normNama) {
+                    isSamePerson = true;
+                }
+                if (!isSamePerson) return false;
+
+                const itemStart = item.mulai || '';
+                const itemEnd = item.selesai || itemStart;
+                if (!itemStart) return false;
+
+                return start <= itemEnd && end >= itemStart;
+            }) || null;
+        }
+
+        function cekBentrokTanggalCutiLive() {
+            const warningAlert = document.getElementById('cuti-duplicate-warning-alert');
+            const warningText = document.getElementById('cuti-duplicate-warning-text');
+            if (!warningAlert || !warningText) return null;
+
+            const nama = document.getElementById('input-nama')?.value.trim() || '';
+            const mulai = document.getElementById('input-mulai')?.value || '';
+            const selesai = document.getElementById('input-selesai')?.value || '';
+            const loggedUser = getLoggedUser();
+
+            const conflict = cariPengajuanTanggalBentrok(nama, mulai, selesai, loggedUser);
+            if (conflict) {
+                const rentangStr = conflict.mulai === conflict.selesai
+                    ? formatTanggalIndo(conflict.mulai)
+                    : `${formatTanggalIndo(conflict.mulai)} s.d. ${formatTanggalIndo(conflict.selesai)}`;
+                warningText.innerHTML = `Tanggal yang dipilih sama atau bertumpukan dengan pengajuan <strong>${escapeHtml(conflict.regCode)}</strong> (${escapeHtml(conflict.jenis)}, ${rentangStr}, status: <em>${escapeHtml(conflict.status)}</em>).`;
+                warningAlert.classList.remove('hidden');
+            } else {
+                warningAlert.classList.add('hidden');
+            }
+            return conflict;
+        }
+
+        function setSubmitButtonsDisabled(disabled) {
+            const btnCetak = document.getElementById('btn-submit-ajukan-cetak');
+            const btnSaja = document.getElementById('btn-submit-ajukan-saja');
+            if (btnCetak) btnCetak.disabled = disabled;
+            if (btnSaja) btnSaja.disabled = disabled;
         }
 
         function updatePreview() {
@@ -2928,8 +3132,12 @@
 
         function resetFormPegawai() {
             appState.activeLoadedEntry = null;
+            appState.lastSubmittedSignature = '';
+            appState.lastSubmittedAt = 0;
             const loggedUser = getLoggedUser();
-            document.getElementById('input-nama').value = loggedUser ? loggedUser.nama : '';
+            const elNama = document.getElementById('input-nama');
+            if (!elNama) return;
+            elNama.value = loggedUser ? loggedUser.nama : '';
             document.getElementById('input-pangkat').value = loggedUser ? (loggedUser.pangkat || '-') : '-';
             document.getElementById('input-jabatan').value = 'PPNPN / KPKNL Pekanbaru';
             document.getElementById('input-jenis').value = 'Cuti Tahunan';
@@ -2943,9 +3151,15 @@
             document.getElementById('input-jabatan-koor').value = appState.settings.jabatanKoor || 'Kasubag Umum KPKNL Pekanbaru';
             document.getElementById('input-nama-koor').value = appState.settings.namaKoor || '';
             updatePreview();
+            cekBentrokTanggalCutiLive();
         }
 
         async function simpanPengajuanBaru() {
+            if (appState.isSubmittingCuti) {
+                showToast('Pengajuan sedang diproses, mohon tunggu sebentar (jangan klik 2x).', 'warning');
+                return null;
+            }
+
             const nama = document.getElementById('input-nama').value.trim();
             const pangkat = document.getElementById('input-pangkat').value.trim() || '-';
             const jabatan = document.getElementById('input-jabatan').value.trim() || 'PPNPN / KPKNL Pekanbaru';
@@ -2965,7 +3179,22 @@
                 return null;
             }
 
+            const currentSig = `${nama.toLowerCase()}|${jenis}|${mulai}|${selesai}|${alasan.toLowerCase()}`;
+            if (appState.lastSubmittedSignature === currentSig && (Date.now() - appState.lastSubmittedAt) < 60000) {
+                showToast('Peringatan: Pengajuan cuti ini baru saja dikirim (terdeteksi klik ganda).', 'warning');
+                return null;
+            }
+
             const loggedUser = getLoggedUser();
+            const conflict = cekBentrokTanggalCutiLive();
+            if (conflict) {
+                const rentangStr = conflict.mulai === conflict.selesai
+                    ? formatTanggalIndo(conflict.mulai)
+                    : `${formatTanggalIndo(conflict.mulai)} s.d. ${formatTanggalIndo(conflict.selesai)}`;
+                showToast(`Peringatan: Anda sudah mengajukan cuti pada tanggal tersebut (${conflict.regCode}: ${rentangStr}).`, 'warning');
+                return null;
+            }
+
             if (jenis === 'Cuti Tahunan') {
                 const tahunCuti = String(mulai).slice(0, 4);
                 const kuotaInfo = hitungKuotaCutiPegawai({
@@ -2979,51 +3208,65 @@
                 }
             }
 
-            const now = new Date();
-            const regNum = String(appState.rekapList.length + 1).padStart(3, '0');
-            const regCode = `REG-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${regNum}`;
+            appState.isSubmittingCuti = true;
+            setSubmitButtonsDisabled(true);
 
-            const entry = {
-                id: 'CUTI-' + Date.now(),
-                regCode,
-                userId: loggedUser ? loggedUser.id : null,
-                username: loggedUser ? loggedUser.username : null,
-                nama,
-                pangkat,
-                jabatan,
-                jenis,
-                mulai,
-                selesai,
-                lama,
-                alasan,
-                kota,
-                tglSurat,
-                jabatanKoor,
-                namaKoor,
-                useTtePemohon,
-                nomorSurat: '-',
-                status: 'Menunggu TTD Kasubag Umum KPKNL Pekanbaru',
-                catatan: '',
-                createdAt: now.toISOString()
-            };
+            try {
+                const now = new Date();
+                const regNum = String(appState.rekapList.length + 1).padStart(3, '0');
+                const regCode = `REG-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${regNum}`;
 
-            appState.rekapList.unshift(entry);
-            appState.activeLoadedEntry = entry;
-            saveRekapLocal();
+                const entry = {
+                    id: 'CUTI-' + Date.now(),
+                    regCode,
+                    userId: loggedUser ? loggedUser.id : null,
+                    username: loggedUser ? loggedUser.username : null,
+                    nama,
+                    pangkat,
+                    jabatan,
+                    jenis,
+                    mulai,
+                    selesai,
+                    lama,
+                    alasan,
+                    kota,
+                    tglSurat,
+                    jabatanKoor,
+                    namaKoor,
+                    useTtePemohon,
+                    nomorSurat: '-',
+                    status: 'Menunggu TTD Kasubag Umum KPKNL Pekanbaru',
+                    catatan: '',
+                    createdAt: now.toISOString()
+                };
 
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                await window.FirebaseBridge.saveCuti(entry);
+                const savedCloud = window.FirebaseBridge ? await window.FirebaseBridge.saveCuti(entry) : false;
+                if (!savedCloud) {
+                    showToast('Gagal menyimpan pengajuan ke Cloud. Periksa koneksi internet Anda.', 'error');
+                    return null;
+                }
+
+                if (!appState.rekapList.some(x => x.id === entry.id)) {
+                    appState.rekapList.unshift(entry);
+                }
+                appState.activeLoadedEntry = entry;
+                appState.lastSubmittedSignature = currentSig;
+                appState.lastSubmittedAt = Date.now();
+
+                refreshAllViews();
+                updatePreview();
+                cekBentrokTanggalCutiLive();
+                return entry;
+            } finally {
+                appState.isSubmittingCuti = false;
+                setSubmitButtonsDisabled(false);
             }
-
-            refreshAllViews();
-            updatePreview();
-            return entry;
         }
 
         async function ajukanDanCetak() {
             const saved = await simpanPengajuanBaru();
             if (!saved) return;
-            showToast(`Pengajuan ${saved.regCode} tersimpan! Membuka pratinjau cetak...`, 'success');
+            showToast(`Pengajuan ${saved.regCode} tersinkron ke Cloud! Membuka pratinjau cetak...`, 'success');
             switchUserSubtab('preview');
             setTimeout(() => window.print(), 450);
         }
@@ -3031,7 +3274,7 @@
         async function ajukanSaja() {
             const saved = await simpanPengajuanBaru();
             if (!saved) return;
-            showToast(`Pengajuan ${saved.regCode} berhasil dikirim ke Perekap!`, 'success');
+            showToast(`Pengajuan ${saved.regCode} berhasil dikirim & tersinkron ke Cloud!`, 'success');
             switchUserSubtab('status');
         }
 
@@ -3068,16 +3311,6 @@
             }
             updatePreview();
             switchUserSubtab('preview');
-        }
-
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
         }
 
         function getStatusBadgeHtml(status) {
@@ -3256,7 +3489,7 @@
                                         <i class="fa-solid fa-stamp"></i> Sahkan
                                     </button>
                                 ` : ''}
-                                <button onclick="openEditModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition cursor-pointer" title="Edit & Nomor Surat">
+                                <button onclick="openEditModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition cursor-pointer" title="Edit & Status">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                                 <button onclick="muatSuratKePreview('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 transition cursor-pointer" title="Lihat Surat A4">
@@ -3328,24 +3561,22 @@
         function confirmDeleteCuti(id) {
             const item = appState.rekapList.find(x => x.id === id);
             if (!item) return;
-            openConfirmModal(`Hapus pengajuan cuti atas nama "${item.nama}" (${item.regCode})?`, async () => {
-                appState.rekapList = appState.rekapList.filter(x => x.id !== id);
-                saveRekapLocal();
-                if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                    await window.FirebaseBridge.deleteCuti(id);
+            openConfirmModal(`Hapus pengajuan cuti atas nama "${item.nama}" (${item.regCode}) dari Cloud?`, async () => {
+                const ok = window.FirebaseBridge ? await window.FirebaseBridge.deleteCuti(id) : false;
+                if (!ok) {
+                    showToast('Gagal menghapus data pengajuan dari Cloud.', 'error');
+                    return;
                 }
+                appState.rekapList = appState.rekapList.filter(x => x.id !== id);
                 refreshAllViews();
-                showToast('Data pengajuan cuti dihapus.', 'info');
+                showToast('Data pengajuan cuti dihapus dari Cloud.', 'info');
             });
         }
 
         function updateStatsAndBadges() {
-            const total = appState.rekapList.length;
             const menunggu = appState.rekapList.filter(x => x.status !== 'Disetujui / Terverifikasi' && x.status !== 'Ditolak').length;
             const disetujui = appState.rekapList.filter(x => x.status === 'Disetujui / Terverifikasi').length;
-            const totalHari = appState.rekapList
-                .filter(x => x.status === 'Disetujui / Terverifikasi')
-                .reduce((acc, cur) => acc + (parseInt(cur.lama, 10) || 0), 0);
+            const pendingUsers = appState.userList.filter(u => u.statusAkun === 'pending').length;
 
             const setVal = (id, val) => {
                 const el = document.getElementById(id);
@@ -3353,7 +3584,6 @@
             };
 
             setVal('badge-pending-count', menunggu);
-            setVal('stat-total-pengajuan', total);
             setVal('stat-menunggu', menunggu);
             setVal('stat-disetujui', disetujui);
 
@@ -3367,8 +3597,15 @@
                 }
             }
 
-            const hariEl = document.getElementById('stat-total-hari');
-            if (hariEl) hariEl.innerHTML = `${totalHari} <span class="text-xs font-normal text-slate-500">Hari</span>`;
+            const usersPendingBadge = document.getElementById('badge-users-pending-count');
+            if (usersPendingBadge) {
+                if (pendingUsers > 0) {
+                    usersPendingBadge.textContent = `${pendingUsers} Baru`;
+                    usersPendingBadge.classList.remove('hidden');
+                } else {
+                    usersPendingBadge.classList.add('hidden');
+                }
+            }
         }
 
         function refreshAllViews() {
@@ -3512,38 +3749,46 @@
         }
 
         async function simpanPengaturanAdmin() {
-            appState.settings.kop1 = document.getElementById('set-kop1').value.trim();
-            appState.settings.kop2 = document.getElementById('set-kop2').value.trim();
-            appState.settings.kop3 = document.getElementById('set-kop3').value.trim();
-            appState.settings.kop4 = document.getElementById('set-kop4').value.trim();
-            appState.settings.kopAlamat1 = document.getElementById('set-kop-alamat1').value.trim();
-            appState.settings.kopAlamat2 = document.getElementById('set-kop-alamat2').value.trim();
-            appState.settings.kota = document.getElementById('set-kota').value.trim() || 'Pekanbaru';
-            appState.settings.jabatanKoor = document.getElementById('set-jabatan-koor').value;
-            appState.settings.namaKoor = document.getElementById('set-nama-koor').value.trim();
-            appState.settings.adminPin = document.getElementById('set-admin-pin').value.trim() || '1234';
+            const btnSave = document.getElementById('btn-save-settings-admin');
+            if (btnSave) btnSave.disabled = true;
 
-            safeSetStorage(localStorage, STORAGE_KEY_SETTINGS, JSON.stringify(appState.settings));
-            let cloudSaved = false;
-            if (window.FirebaseBridge && window.FirebaseBridge.enabled) {
-                cloudSaved = await window.FirebaseBridge.saveSettings(appState.settings);
-            }
+            try {
+                const updatedSettings = {
+                    ...appState.settings,
+                    kop1: document.getElementById('set-kop1').value.trim(),
+                    kop2: document.getElementById('set-kop2').value.trim(),
+                    kop3: document.getElementById('set-kop3').value.trim(),
+                    kop4: document.getElementById('set-kop4').value.trim(),
+                    kopAlamat1: document.getElementById('set-kop-alamat1').value.trim(),
+                    kopAlamat2: document.getElementById('set-kop-alamat2').value.trim(),
+                    kota: document.getElementById('set-kota').value.trim() || 'Pekanbaru',
+                    jabatanKoor: document.getElementById('set-jabatan-koor').value,
+                    namaKoor: document.getElementById('set-nama-koor').value.trim(),
+                    adminPin: document.getElementById('set-admin-pin').value.trim() || '1234'
+                };
 
-            applySettingsToUI();
-            if (cloudSaved) {
-                showToast('Pengaturan berhasil disimpan & disinkronkan ke seluruh perangkat.', 'success');
-            } else {
-                showToast('Gagal sinkron Cloud (periksa Firestore Rules). Data hanya tersimpan lokal.', 'error');
+                const cloudSaved = window.FirebaseBridge ? await window.FirebaseBridge.saveSettings(updatedSettings) : false;
+                if (!cloudSaved) {
+                    showToast('Gagal menyimpan ke Cloud! Periksa izin Firestore Rules atau koneksi internet.', 'error');
+                    return;
+                }
+
+                appState.settings = updatedSettings;
+                applySettingsToUI();
+                showToast('PIN Admin & semua pengaturan tersimpan & disinkronkan ke seluruh perangkat!', 'success');
+            } finally {
+                if (btnSave) btnSave.disabled = false;
             }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            loadFromLocalFallback();
+            applySettingsToUI();
             resetFormPegawai();
+            refreshAllViews();
 
             if (appState.isAdminUnlocked) {
                 enterMainApp('perekap');
-            } else if (appState.currentUserId && getLoggedUser()) {
+            } else if (appState.currentUserId) {
                 enterMainApp('pengguna');
             } else {
                 showLandingLogin();
