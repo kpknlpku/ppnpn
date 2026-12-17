@@ -2730,10 +2730,12 @@
             };
             const ok = window.FirebaseBridge ? await window.FirebaseBridge.saveUserAccount(updatedUser) : false;
             if (!ok) {
-                showToast('Gagal menyetujui akun di Cloud! Periksa Firestore Rules.', 'error');
+                const errDetail = window.FirebaseBridge?.lastError || 'unknown';
+                showToast(`Gagal menyetujui akun di Cloud (${errDetail})!`, 'error');
                 return;
             }
             Object.assign(user, updatedUser);
+            saveLocalBackup();
             renderTabelUsers();
             updateStatsAndBadges();
             showToast(`Akun "${user.nama}" (@${user.username}) disetujui & tersinkron ke Cloud.`, 'success');
