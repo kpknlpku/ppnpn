@@ -2478,17 +2478,20 @@
             const panelTitle = document.getElementById("admin-panel-title");
             const btnUsers = document.getElementById("btn-admin-tab-users");
             const btnSettings = document.getElementById("btn-admin-tab-settings");
+            const adminPinSettingWrapper = document.getElementById("setting-admin-pin-wrapper");
 
             if (role === "kasubag") {
                 if (roleBadge) roleBadge.innerHTML = `<i class="fa-solid fa-stamp"></i> Panel Kepala Subbagian Umum`;
                 if (panelTitle) panelTitle.textContent = `Dasbor Pengesahan Cuti & Monitoring (${user.nama})`;
                 if (btnUsers) btnUsers.classList.add("hidden");
                 if (btnSettings) btnSettings.classList.add("hidden");
+                if (adminPinSettingWrapper) adminPinSettingWrapper.classList.add("hidden");
             } else {
                 if (roleBadge) roleBadge.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Panel Admin & Perekap Satker`;
                 if (panelTitle) panelTitle.textContent = "Dasbor Pengelolaan E-Cuti & Presensi GPS";
                 if (btnUsers) btnUsers.classList.remove("hidden");
                 if (btnSettings) btnSettings.classList.remove("hidden");
+                if (adminPinSettingWrapper) adminPinSettingWrapper.classList.remove("hidden");
             }
 
             refreshActiveViews();
@@ -4114,6 +4117,14 @@
             syncDefaultPejabatKasubag();
             const s = appState.settings;
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+            const adminPinWrapper = document.getElementById("setting-admin-pin-wrapper");
+            if (adminPinWrapper) {
+                if (appState.adminRole === "kasubag" || isKasubagAccount(appState.currentUser)) {
+                    adminPinWrapper.classList.add("hidden");
+                } else {
+                    adminPinWrapper.classList.remove("hidden");
+                }
+            }
             setVal("set-kop-1", s.kop1);
             setVal("set-kop-2", s.kop2);
             setVal("set-kop-alamat", s.kopAlamat);
