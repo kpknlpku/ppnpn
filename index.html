@@ -71,26 +71,59 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 14mm 18mm;
+                margin: 10mm 15mm;
             }
-            body {
+            html, body {
                 background: #ffffff !important;
+                height: auto !important;
+                overflow: visible !important;
             }
             body * {
                 visibility: hidden;
+            }
+            #modal-surat-cuti {
+                position: static !important;
+                display: block !important;
+                background: transparent !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                max-height: none !important;
+            }
+            #print-area-scroll, #print-area-wrapper {
+                position: static !important;
+                display: block !important;
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                height: auto !important;
+                overflow: visible !important;
             }
             #print-area, #print-area * {
                 visibility: visible;
             }
             #print-area {
-                position: absolute;
-                left: 0;
-                top: 0;
+                position: relative !important;
+                left: auto !important;
+                top: auto !important;
                 width: 100% !important;
+                max-width: 100% !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                font-size: 10.5pt !important;
+                line-height: 1.35 !important;
                 transform: none !important;
                 box-shadow: none !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            #print-area .mb-8 {
+                margin-bottom: 1rem !important;
+            }
+            #print-area .mb-5 {
+                margin-bottom: 0.75rem !important;
+            }
+            #print-area .mt-8 {
+                margin-top: 1rem !important;
             }
             .no-print {
                 display: none !important;
