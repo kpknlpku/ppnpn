@@ -637,24 +637,15 @@
                     <span class="text-base sm:text-lg font-extrabold text-blue-700"><span id="cuti-lama-hari-display">0</span> Hari</span>
                 </div>
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <label class="inline-flex items-start sm:items-center gap-2 text-[11px] sm:text-xs font-medium text-slate-700 cursor-pointer select-none leading-snug">
-                        <input type="checkbox" id="cuti-kecualikan-libur" checked onchange="hitungDurasiCutiOtomatis()" class="w-4 h-4 mt-0.5 sm:mt-0 text-indigo-600 rounded border-slate-300 shrink-0">
-                        <span>Kecualikan Sabtu, Minggu & Tanggal Merah Nasional secara otomatis</span>
-                    </label>
-                    <span id="cuti-holiday-info" class="hidden text-[11px] text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg font-medium"></span>
-                </div>
+                <!-- Info Otomatis Hari Libur / Akhir Pekan / OFF Satpam (Muncul hanya jika terkena rentang tanggal cuti) -->
+                <div id="cuti-holiday-info" class="hidden text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl font-medium leading-relaxed"></div>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Alasan / Keterangan Cuti *</label>
                     <textarea id="cuti-alasan" rows="3" required placeholder="Tuliskan keperluan atau alasan pengajuan cuti Anda..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-[#003366]"></textarea>
                 </div>
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                    <label class="inline-flex items-start sm:items-center gap-2 text-[11px] sm:text-xs font-semibold text-slate-700 cursor-pointer select-none leading-snug">
-                        <input type="checkbox" id="cuti-tte-pemohon" checked class="w-4 h-4 mt-0.5 sm:mt-0 text-indigo-600 rounded border-slate-300 shrink-0">
-                        <span>Sertakan Tanda Tangan Elektronik (QR Barcode Pemohon) pada surat</span>
-                    </label>
+                <div class="flex justify-end pt-1">
                     <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 border-b-2 border-amber-400">
                         <i class="fa-solid fa-paper-plane text-amber-300"></i>
                         <span>Kirim Permohonan Cuti</span>
@@ -3200,7 +3191,7 @@
                 } else if (excludeHolidays) {
                     const hName = DEFAULT_HOLIDAYS[iso] || appState.settings.customHolidays?.[iso];
                     if (dow === 0 || dow === 6) {
-                        // Akhir pekan dilewati
+                        holidaysFound.push(`${formatTanggalIndonesia(iso)} (${dow === 0 ? "Minggu" : "Sabtu"})`);
                     } else if (hName) {
                         holidaysFound.push(`${formatTanggalIndonesia(iso)} (${hName})`);
                     } else {
@@ -3327,12 +3318,11 @@
         function hitungDurasiCutiOtomatis() {
             const s = document.getElementById("cuti-tgl-mulai")?.value;
             const e = document.getElementById("cuti-tgl-selesai")?.value;
-            const exc = document.getElementById("cuti-kecualikan-libur")?.checked ?? true;
             const disp = document.getElementById("cuti-lama-hari-display");
             const info = document.getElementById("cuti-holiday-info");
             if (!s || !e || !disp) return;
 
-            const { days, holidaysFound, offDatesFound } = countWorkingDaysBetween(s, e, exc, appState.currentUser);
+            const { days, holidaysFound, offDatesFound } = countWorkingDaysBetween(s, e, true, appState.currentUser);
             disp.textContent = days;
             if (info) {
                 const notes = [];
@@ -3340,10 +3330,10 @@
                     notes.push(`Jadwal OFF tidak potong cuti: ${offDatesFound.join(", ")}`);
                 }
                 if (holidaysFound.length > 0) {
-                    notes.push(`Libur dikecualikan: ${holidaysFound.join(", ")}`);
+                    notes.push(`Akhir pekan / tanggal merah tidak potong cuti: ${holidaysFound.join(", ")}`);
                 }
                 if (notes.length > 0) {
-                    info.textContent = notes.join(" • ");
+                    info.innerHTML = `<i class="fa-solid fa-circle-info text-amber-600 mr-1"></i> ${notes.join(" • ")}`;
                     info.classList.remove("hidden");
                 } else {
                     info.classList.add("hidden");
@@ -3358,15 +3348,14 @@
             const jenisCuti = document.getElementById("cuti-jenis").value;
             const tglMulai = document.getElementById("cuti-tgl-mulai").value;
             const tglSelesai = document.getElementById("cuti-tgl-selesai").value;
-            const exc = document.getElementById("cuti-kecualikan-libur").checked;
             const alasan = (document.getElementById("cuti-alasan").value || "").trim();
-            const ttePemohon = document.getElementById("cuti-tte-pemohon").checked;
+            const ttePemohon = true;
 
             if (!tglMulai || !tglSelesai || tglSelesai < tglMulai) {
                 showToast("Rentang tanggal cuti tidak valid.", "warning");
                 return;
             }
-            const { days } = countWorkingDaysBetween(tglMulai, tglSelesai, exc, user);
+            const { days } = countWorkingDaysBetween(tglMulai, tglSelesai, true, user);
             if (days <= 0) {
                 showToast("Jumlah hari kerja cuti adalah 0 hari (seluruh tanggal terpilih adalah hari libur / OFF).", "warning");
                 return;
