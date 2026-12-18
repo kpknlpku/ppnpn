@@ -146,20 +146,20 @@
     </header>
 
     <!-- ==================== HALAMAN LOGIN / DAFTAR AKUN (GAYA SATU KEMENKEU) ==================== -->
-    <main id="auth-screen" class="flex-1 flex flex-col justify-between">
+    <main id="auth-screen" class="flex-1 flex flex-col justify-between bg-slate-100/70">
         <!-- Strip Top Bar Identitas Kementerian Keuangan -->
         <div class="kemenkeu-gradient text-white shadow-md">
-            <div class="w-full px-4 sm:px-8 lg:px-12 py-3 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-white/10 border border-amber-400/50 flex items-center justify-center shrink-0">
-                        <svg viewBox="0 0 48 48" class="w-6 h-6" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <div class="w-full px-3.5 sm:px-8 lg:px-12 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 sm:gap-3">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/10 border border-amber-400/50 flex items-center justify-center shrink-0">
+                        <svg viewBox="0 0 48 48" class="w-5 h-5 sm:w-6 sm:h-6" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M24 4L41 12V24C41 34.5 33.7 42.1 24 45C14.3 42.1 7 34.5 7 24V12L24 4Z" fill="#003366" stroke="#FBBF24" stroke-width="2.5"/>
                             <text x="24" y="28" text-anchor="middle" fill="#FBBF24" font-size="13" font-weight="800" font-family="Inter, sans-serif">1K</text>
                         </svg>
                     </div>
-                    <div>
-                        <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300">Kementerian Keuangan Republik Indonesia</p>
-                        <p class="text-xs sm:text-sm font-extrabold text-white">KPKNL Pekanbaru • Direktorat Jenderal Kekayaan Negara</p>
+                    <div class="min-w-0">
+                        <p class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 truncate">Kementerian Keuangan Republik Indonesia</p>
+                        <p class="text-xs sm:text-sm font-extrabold text-white truncate">KPKNL Pekanbaru • DJKN</p>
                     </div>
                 </div>
                 <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-sky-200">
@@ -169,67 +169,100 @@
             <div class="h-1 w-full kemenkeu-gold-line"></div>
         </div>
 
-        <div class="flex-1 flex items-center justify-center p-3 sm:p-6 lg:p-10">
-            <div class="w-full max-w-6xl bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-                <!-- Panel Informasi Kiri -->
-                <div class="lg:col-span-5 kemenkeu-gradient text-white p-6 sm:p-10 lg:p-12 flex flex-col justify-center relative overflow-hidden">
+        <div class="flex-1 flex items-start sm:items-center justify-center p-3 sm:p-6 lg:p-10">
+            <div class="w-full max-w-6xl bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+                <!-- Panel Informasi Kiri (Ringkas di HP, Penuh di Desktop) -->
+                <div class="lg:col-span-5 kemenkeu-gradient text-white px-4 py-3.5 sm:p-10 lg:p-12 flex flex-col justify-center relative overflow-hidden">
                     <div class="absolute -right-12 -bottom-12 w-56 h-56 rounded-full bg-amber-400/10 blur-2xl pointer-events-none"></div>
-                    <div class="relative z-10">
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-[11px] sm:text-xs font-bold text-amber-300 mb-4 sm:mb-6">
-                            <i class="fa-solid fa-shield-halved"></i>
-                            <span>PORTAL PPNPN • KPKNL PEKANBARU</span>
+                    <div class="relative z-10 flex items-center justify-between lg:block gap-3">
+                        <div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-[10px] sm:text-xs font-bold text-amber-300 mb-1.5 sm:mb-5">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <span>E-CUTI & PRESENSI GPS</span>
+                            </div>
+                            <h1 class="text-base sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug">
+                                Portal Layanan Digital <span class="text-amber-300">PPNPN</span>
+                            </h1>
+                            <p class="hidden lg:block text-xs sm:text-sm text-sky-200 mt-3 leading-relaxed">
+                                Sistem terpadu pengajuan cuti elektronik, pencatatan dinas luar, dan presensi berbasis GPS KPKNL Pekanbaru.
+                            </p>
                         </div>
-                        <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug">
-                            Portal Layanan Digital <span class="text-amber-300">PPNPN</span>
-                        </h1>
+                        <div class="lg:hidden w-10 h-10 rounded-2xl bg-white/10 border border-amber-400/30 flex items-center justify-center shrink-0 text-amber-300">
+                            <i class="fa-solid fa-location-dot text-base"></i>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Panel Form Masuk & Daftar Kanan -->
-                <div class="lg:col-span-7 p-5 sm:p-9 lg:p-12 bg-white flex flex-col justify-center">
+                <div class="lg:col-span-7 p-4 sm:p-9 lg:p-12 bg-white flex flex-col justify-center">
                     <!-- Tab Pemilih Peran -->
-                    <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl mb-6 border border-slate-200/70">
-                        <button type="button" id="tab-login-pegawai" onclick="switchAuthTab('login')" class="py-2.5 px-2.5 rounded-xl text-xs font-bold bg-[#003366] text-white shadow-sm transition">
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 border border-slate-200/70">
+                        <button type="button" id="tab-login-pegawai" onclick="switchAuthTab('login')" class="py-2 sm:py-2.5 px-2.5 rounded-lg sm:rounded-xl text-xs font-bold bg-[#003366] text-white shadow-sm transition">
                             <i class="fa-solid fa-user mr-1 text-amber-300"></i> Masuk
                         </button>
-                        <button type="button" id="tab-daftar-pegawai" onclick="switchAuthTab('register')" class="py-2.5 px-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                        <button type="button" id="tab-daftar-pegawai" onclick="switchAuthTab('register')" class="py-2 sm:py-2.5 px-2.5 rounded-lg sm:rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
                             <i class="fa-solid fa-user-plus mr-1"></i> Daftar Akun
                         </button>
                     </div>
 
                     <!-- Form Login Terpadu (Pegawai, Kasubag Umum & Admin) -->
-                    <form id="form-login-pegawai" onsubmit="handlePegawaiLogin(event)" autocomplete="off" class="space-y-4">
+                    <form id="form-login-pegawai" onsubmit="handlePegawaiLogin(event)" autocomplete="off" class="space-y-3.5 sm:space-y-4">
                         <div>
-                            <h2 class="text-xl font-extrabold text-[#003366]">Masuk ke Portal KPKNL Pekanbaru</h2>
+                            <h2 class="text-base sm:text-xl font-extrabold text-[#003366]">Masuk ke Portal KPKNL Pekanbaru</h2>
                         </div>
+
+                        <!-- Kartu Login Cepat Sekali Klik & Biometrik HP (Muncul otomatis jika perangkat sudah pernah login) -->
+                        <div id="quick-login-box" class="hidden p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 to-amber-50/70 border border-sky-200 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700">Akun Tersimpan di Perangkat Ini</p>
+                                    <p id="quick-login-name" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">-</p>
+                                    <p id="quick-login-sub" class="text-[11px] text-slate-500 truncate">-</p>
+                                </div>
+                                <button type="button" onclick="hapusQuickLoginAccount()" title="Hapus akun tersimpan dari HP ini" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="handleQuickOneTapLogin()" class="py-2.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] sm:text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-bolt text-amber-300"></i>
+                                    <span>Sekali Klik</span>
+                                </button>
+                                <button type="button" id="btn-biometric-login" onclick="handleBiometricQuickLogin()" class="py-2.5 px-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-extrabold text-[11px] sm:text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-fingerprint text-amber-300 text-sm"></i>
+                                    <span>Sidik Jari</span>
+                                </button>
+                            </div>
+                        </div>
+
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Username</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Username</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                    <i class="fa-solid fa-at"></i>
+                                    <i class="fa-solid fa-at text-xs sm:text-sm"></i>
                                 </span>
-                                <input type="text" id="login-username" name="portal_user_code" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Masukkan Username" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#003366] focus:border-[#003366] text-sm outline-none">
+                                <input type="text" id="login-username" name="portal_user_code" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Masukkan Username" class="w-full pl-9 sm:pl-10 pr-4 py-2.5 sm:py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#003366] focus:border-[#003366] text-sm outline-none">
                             </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5">PIN / Password</label>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">PIN / Password</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                    <i class="fa-solid fa-lock"></i>
+                                    <i class="fa-solid fa-lock text-xs sm:text-sm"></i>
                                 </span>
-                                <input type="text" id="login-pin" name="portal_pin_code" autocomplete="one-time-code" required placeholder="Masukkan PIN / Password Anda" class="pin-masked-input w-full pl-10 pr-11 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#003366] focus:border-[#003366] text-sm outline-none">
+                                <input type="text" id="login-pin" name="portal_pin_code" autocomplete="one-time-code" required placeholder="Masukkan PIN / Password" class="pin-masked-input w-full pl-9 sm:pl-10 pr-11 py-2.5 sm:py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#003366] focus:border-[#003366] text-sm outline-none">
                                 <button type="button" onclick="toggleLoginPinVisibility()" title="Lihat / Sembunyikan PIN" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 transition">
-                                    <i id="login-pin-eye-icon" class="fa-solid fa-eye"></i>
+                                    <i id="login-pin-eye-icon" class="fa-solid fa-eye text-xs sm:text-sm"></i>
                                 </button>
                             </div>
                         </div>
                         <div class="flex items-center justify-between pt-0.5">
-                            <label for="login-remember-me" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer select-none">
+                            <label for="login-remember-me" class="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer select-none">
                                 <input type="checkbox" id="login-remember-me" onchange="handleRememberMeToggle()" class="w-4 h-4 rounded border-slate-300 text-[#003366] focus:ring-[#003366] cursor-pointer">
-                                <span>Ingat saya (simpan username di perangkat ini)</span>
+                                <span>Ingat username di HP ini</span>
                             </label>
                         </div>
-                        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm shadow-lg shadow-[#003366]/20 transition flex items-center justify-center gap-2 border-b-2 border-amber-400">
+                        <button type="submit" class="w-full py-3 sm:py-3.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm shadow-lg shadow-[#003366]/20 transition flex items-center justify-center gap-2 border-b-2 border-amber-400">
                             <i class="fa-solid fa-right-to-bracket text-amber-300"></i>
                             <span>Masuk Portal</span>
                         </button>
@@ -294,41 +327,40 @@
     </main>
 
     <!-- ==================== DASBOR PEGAWAI (GAYA SATU KEMENKEU) ==================== -->
-    <section id="pegawai-dashboard" class="hidden flex-1 w-full px-3 sm:px-6 lg:px-10 py-4 sm:py-6 space-y-5 sm:space-y-6">
+    <section id="pegawai-dashboard" class="hidden flex-1 w-full px-3 sm:px-6 lg:px-10 py-3.5 sm:py-6 space-y-3.5 sm:space-y-6">
         <!-- Kartu Profil & Navigasi Modul Satu Kemenkeu -->
-        <div class="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4 no-print">
-            <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl kemenkeu-gradient text-amber-300 flex items-center justify-center text-lg sm:text-xl font-extrabold shadow shrink-0">
-                    <i class="fa-solid fa-user-tie"></i>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded bg-blue-50 text-[#003366] border border-blue-200 text-[10px] font-extrabold uppercase">Pegawai PPNPN</span>
-                        <span class="text-[11px] text-slate-400">KPKNL Pekanbaru</span>
-                        <button type="button" id="btn-test-notif-hp" onclick="handleTestMobileNotificationClick()" title="Aktifkan & Uji Notifikasi Pengingat di HP" class="px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold inline-flex items-center gap-1 transition">
-                            <i class="fa-solid fa-bell text-amber-600"></i>
-                            <span id="btn-test-notif-hp-label">Tes Notif HP</span>
-                        </button>
+        <div class="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-sm border border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 no-print">
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl kemenkeu-gradient text-amber-300 flex items-center justify-center text-base sm:text-xl font-extrabold shadow shrink-0">
+                        <i class="fa-solid fa-user-tie"></i>
                     </div>
-                    <h2 id="pegawai-welcome-name" class="text-base sm:text-lg font-extrabold text-slate-900 truncate mt-0.5">Selamat Datang</h2>
+                    <div class="min-w-0">
+                        <span class="inline-block px-2 py-0.5 rounded bg-blue-50 text-[#003366] border border-blue-200 text-[9px] sm:text-[10px] font-extrabold uppercase">Pegawai PPNPN</span>
+                        <h2 id="pegawai-welcome-name" class="text-xs sm:text-lg font-extrabold text-slate-900 truncate mt-0.5">Selamat Datang</h2>
+                    </div>
                 </div>
+                <button type="button" id="btn-test-notif-hp" onclick="handleTestMobileNotificationClick()" title="Aktifkan & Uji Notifikasi Pengingat di HP" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 transition">
+                    <i class="fa-solid fa-bell text-amber-600"></i>
+                    <span id="btn-test-notif-hp-label">Tes Notif HP</span>
+                </button>
             </div>
 
             <!-- Navigasi Modul Pegawai -->
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-                <button type="button" id="btn-user-tab-absensi" onclick="switchUserTab('absensi')" class="px-3.5 py-2.5 rounded-xl bg-[#003366] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow transition">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <button type="button" id="btn-user-tab-absensi" onclick="switchUserTab('absensi')" class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-[#003366] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 shadow transition">
                     <i class="fa-solid fa-location-dot text-amber-300"></i>
                     <span>Absensi GPS</span>
                 </button>
-                <button type="button" id="btn-user-tab-dinasluar" onclick="switchUserTab('dinasluar')" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <button type="button" id="btn-user-tab-dinasluar" onclick="switchUserTab('dinasluar')" class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition">
                     <i class="fa-solid fa-briefcase"></i>
                     <span>Dinas Luar</span>
                 </button>
-                <button type="button" id="btn-user-tab-ajukan" onclick="switchUserTab('ajukan')" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <button type="button" id="btn-user-tab-ajukan" onclick="switchUserTab('ajukan')" class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition">
                     <i class="fa-solid fa-file-signature"></i>
                     <span>Ajukan Cuti</span>
                 </button>
-                <button type="button" id="btn-user-tab-riwayat" onclick="switchUserTab('riwayat')" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <button type="button" id="btn-user-tab-riwayat" onclick="switchUserTab('riwayat')" class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition">
                     <i class="fa-solid fa-clock-rotate-left"></i>
                     <span>Riwayat Cuti</span>
                 </button>
@@ -336,9 +368,9 @@
         </div>
 
         <!-- SPANDUK PEMBERITAHUAN JIKA BELUM ABSEN -->
-        <div id="absensi-reminder-banner" class="hidden rounded-2xl bg-rose-50 border border-rose-300 p-4 flex items-start gap-3 shadow-sm no-print">
-            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-                <i class="fa-solid fa-bell"></i>
+        <div id="absensi-reminder-banner" class="hidden rounded-2xl bg-rose-50 border border-rose-300 p-3.5 sm:p-4 flex items-start gap-3 shadow-sm no-print">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-bell text-xs sm:text-sm"></i>
             </div>
             <div class="text-xs text-rose-950">
                 <p id="absensi-reminder-title" class="font-extrabold text-rose-800">Pemberitahuan Kehadiran</p>
@@ -347,17 +379,22 @@
         </div>
 
         <!-- TAB 1 PEGAWAI: PRESENSI GPS HARIAN -->
-        <div id="user-view-absensi" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div id="user-view-absensi" class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
             <!-- Panel Kiri: Jam Live, Tombol Absen Masuk/Pulang & Peta di Bawah -->
-            <div class="xl:col-span-7 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+            <div class="xl:col-span-7 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-3.5 sm:p-6 space-y-3.5 sm:space-y-4">
                 <!-- Jam & Tanggal Live -->
-                <div class="kemenkeu-gradient text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p id="absensi-live-date" class="text-xs text-sky-200 font-semibold">Menyinkronkan waktu server...</p>
-                        <div class="flex items-center gap-2 mt-0.5">
-                            <p id="absensi-live-clock" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-300">00:00:00</p>
-                        </div>
+                <div class="kemenkeu-gradient text-white rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p id="absensi-live-date" class="text-[11px] sm:text-xs text-sky-200 font-semibold truncate">Menyinkronkan waktu server...</p>
+                        <p id="absensi-live-clock" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-300 mt-0.5">00:00:00</p>
+                        <p id="absensi-live-distance" class="text-[10px] sm:text-[11px] text-sky-200/90 mt-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-crosshairs text-amber-300 text-[10px] shrink-0"></i>
+                            <span class="truncate">Mendeteksi jarak dari kantor...</span>
+                        </p>
                     </div>
+                    <button type="button" onclick="refreshUserGpsLocation()" title="Perbarui Lokasi GPS" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-amber-300 flex items-center justify-center shrink-0 transition">
+                        <i class="fa-solid fa-location-crosshairs text-sm"></i>
+                    </button>
                 </div>
 
                 <!-- Info Shift Satpam (Otomatis muncul jika Satpam) -->
@@ -366,26 +403,32 @@
                 </div>
 
                 <!-- Status Absen Hari Ini -->
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                        <p class="text-[11px] font-bold text-slate-500 uppercase">Absen Masuk</p>
-                        <p id="today-jam-masuk" class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">--:--</p>
-                        <p id="today-jarak-masuk" class="text-[11px] text-slate-500 mt-0.5">Belum tercatat</p>
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <div class="p-3 sm:p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80">
+                        <div class="flex items-center justify-between">
+                            <p class="text-[10px] sm:text-[11px] font-bold text-emerald-800 uppercase">Absen Masuk</p>
+                            <i class="fa-solid fa-right-to-bracket text-emerald-600 text-[11px]"></i>
+                        </div>
+                        <p id="today-jam-masuk" class="text-sm sm:text-lg font-extrabold text-slate-900 mt-0.5">--:--</p>
+                        <p id="today-jarak-masuk" class="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Belum tercatat</p>
                     </div>
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                        <p class="text-[11px] font-bold text-slate-500 uppercase">Absen Pulang</p>
-                        <p id="today-jam-pulang" class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">--:--</p>
-                        <p id="today-jarak-pulang" class="text-[11px] text-slate-500 mt-0.5">Belum tercatat</p>
+                    <div class="p-3 sm:p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200/80">
+                        <div class="flex items-center justify-between">
+                            <p class="text-[10px] sm:text-[11px] font-bold text-[#003366] uppercase">Absen Pulang</p>
+                            <i class="fa-solid fa-right-from-bracket text-[#003366] text-[11px]"></i>
+                        </div>
+                        <p id="today-jam-pulang" class="text-sm sm:text-lg font-extrabold text-slate-900 mt-0.5">--:--</p>
+                        <p id="today-jarak-pulang" class="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Belum tercatat</p>
                     </div>
                 </div>
 
                 <!-- Tombol Aksi Absen Masuk & Pulang -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button type="button" id="btn-absen-masuk" onclick="rekamAbsensi('masuk')" class="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <button type="button" id="btn-absen-masuk" onclick="rekamAbsensi('masuk')" class="py-3 sm:py-3.5 px-3 sm:px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5 sm:gap-2">
                         <i class="fa-solid fa-right-to-bracket"></i>
                         <span>Absen Masuk</span>
                     </button>
-                    <button type="button" id="btn-absen-pulang" onclick="rekamAbsensi('pulang')" class="py-3.5 px-4 rounded-2xl bg-[#003366] hover:bg-[#002244] disabled:bg-slate-300 disabled:text-slate-500 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <button type="button" id="btn-absen-pulang" onclick="rekamAbsensi('pulang')" class="py-3 sm:py-3.5 px-3 sm:px-4 rounded-2xl bg-[#003366] hover:bg-[#002244] disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5 sm:gap-2">
                         <i class="fa-solid fa-right-from-bracket text-amber-300"></i>
                         <span>Absen Pulang</span>
                     </button>
@@ -393,33 +436,33 @@
 
                 <!-- Catatan Kehadiran -->
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Kehadiran (Opsional)</label>
-                    <input type="text" id="absensi-catatan" placeholder="Contoh: Kendala jaringan GPS / hujan deras di perjalanan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-[#003366]">
+                    <label class="block text-[11px] sm:text-xs font-semibold text-slate-700 mb-1">Catatan Kehadiran (Opsional)</label>
+                    <input type="text" id="absensi-catatan" placeholder="Contoh: Kendala jaringan GPS / hujan deras" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-[#003366]">
                 </div>
 
                 <!-- Peta Lokasi di Bagian Bawah -->
                 <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                    <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                        <span><i class="fa-solid fa-map-location-dot text-[#003366] mr-1"></i> Titik Lokasi Kantor KPKNL Pekanbaru</span>
-                        <span id="absensi-coords-label" class="font-mono text-[10px] text-slate-500">-</span>
+                    <div class="px-3 sm:px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold text-slate-600">
+                        <span class="truncate"><i class="fa-solid fa-map-location-dot text-[#003366] mr-1"></i> Lokasi Kantor KPKNL Pekanbaru</span>
+                        <span id="absensi-coords-label" class="font-mono text-[9px] sm:text-[10px] text-slate-500 shrink-0">-</span>
                     </div>
-                    <iframe id="absensi-map-frame" tabindex="-1" title="Peta Lokasi Kantor" class="w-full h-48 sm:h-56 border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <iframe id="absensi-map-frame" tabindex="-1" title="Peta Lokasi Kantor" class="w-full h-40 sm:h-56 border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                 </div>
             </div>
 
             <!-- Riwayat Absensi Pegawai (Kolom Kanan di Desktop, Bawah di HP) -->
-            <div class="xl:col-span-5 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-6">
-                <h3 class="text-base font-extrabold text-slate-900 mb-3">Riwayat Kehadiran & Status Cuti Anda</h3>
+            <div class="xl:col-span-5 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-3.5 sm:p-6">
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 mb-2.5 sm:mb-3">Riwayat Kehadiran Anda</h3>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs sm:text-sm">
                         <thead>
-                            <tr class="border-b border-slate-200 text-slate-500 text-[11px] uppercase">
-                                <th class="py-3 px-3">Tanggal</th>
-                                <th class="py-3 px-3">Jam Masuk</th>
-                                <th class="py-3 px-3">Jarak Masuk</th>
-                                <th class="py-3 px-3">Jam Pulang</th>
-                                <th class="py-3 px-3">Jarak Pulang</th>
-                                <th class="py-3 px-3">Catatan</th>
+                            <tr class="border-b border-slate-200 text-slate-500 text-[10px] sm:text-[11px] uppercase">
+                                <th class="py-2.5 px-2.5">Tanggal</th>
+                                <th class="py-2.5 px-2.5">Masuk</th>
+                                <th class="py-2.5 px-2.5">Jarak</th>
+                                <th class="py-2.5 px-2.5">Pulang</th>
+                                <th class="py-2.5 px-2.5">Jarak</th>
+                                <th class="py-2.5 px-2.5">Catatan</th>
                             </tr>
                         </thead>
                         <tbody id="tabel-absensi-user-body" class="divide-y divide-slate-100"></tbody>
@@ -429,55 +472,55 @@
         </div>
 
         <!-- TAB DINAS LUAR PEGAWAI (LANGSUNG AKTIF TANPA PENGESAHAN) -->
-        <div id="user-view-dinasluar" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 space-y-5">
+        <div id="user-view-dinasluar" class="hidden bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-3.5 sm:p-7 space-y-4 sm:space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[10px] sm:text-[11px] font-bold">
                         <i class="fa-solid fa-bolt"></i> OTOMATIS AKTIF
                     </span>
-                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2">Pencatatan Tugas Dinas Luar</h2>
-                    <p class="text-xs text-slate-500">Pegawai yang melaksanakan Dinas Luar tidak perlu melakukan absensi GPS pada tanggal yang dipilih dan tidak memotong kuota cuti.</p>
+                    <h2 class="text-base sm:text-xl font-extrabold text-slate-900 mt-1.5">Pencatatan Tugas Dinas Luar</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-500">Otomatis membebaskan absensi GPS pada tanggal terpilih tanpa memotong kuota cuti.</p>
                 </div>
             </div>
 
-            <form onsubmit="submitDinasLuar(event)" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pegawai</label>
-                        <input type="text" id="dl-nama" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+            <form onsubmit="submitDinasLuar(event)" class="space-y-3 sm:space-y-4">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 p-2.5 sm:p-0 rounded-2xl bg-slate-50/80 sm:bg-transparent border border-slate-200/70 sm:border-0">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Nama Pegawai</label>
+                        <input type="text" id="dl-nama" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan</label>
-                        <input type="text" id="dl-jabatan" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Jabatan</label>
+                        <input type="text" id="dl-jabatan" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Kerja</label>
-                        <input type="text" id="dl-unit-kerja" value="KPKNL Pekanbaru" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Unit Kerja</label>
+                        <input type="text" id="dl-unit-kerja" value="KPKNL Pekanbaru" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 items-end">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai Dinas Luar *</label>
-                        <input type="date" id="dl-tgl-mulai" required onchange="hitungDurasiDinasLuar()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                        <label class="block text-[11px] sm:text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai *</label>
+                        <input type="date" id="dl-tgl-mulai" required onchange="hitungDurasiDinasLuar()" class="w-full px-3 py-2 sm:py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai Dinas Luar *</label>
-                        <input type="date" id="dl-tgl-selesai" required onchange="hitungDurasiDinasLuar()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                        <label class="block text-[11px] sm:text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai *</label>
+                        <input type="date" id="dl-tgl-selesai" required onchange="hitungDurasiDinasLuar()" class="w-full px-3 py-2 sm:py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white">
                     </div>
-                    <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                    <div class="col-span-2 sm:col-span-1 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                         <span class="text-xs font-semibold text-sky-900">Durasi Dinas Luar:</span>
-                        <span class="text-base font-extrabold text-sky-700"><span id="dl-lama-hari-display">1</span> Hari</span>
+                        <span class="text-sm sm:text-base font-extrabold text-sky-700"><span id="dl-lama-hari-display">1</span> Hari</span>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tujuan / Keperluan Dinas Luar *</label>
-                    <textarea id="dl-alasan" rows="3" required placeholder="Contoh: Pengantaran dokumen ke Kanwil DJKN / Koordinasi ke KPPN Pekanbaru..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                    <label class="block text-[11px] sm:text-xs font-semibold text-slate-700 mb-1">Tujuan / Keperluan Dinas Luar *</label>
+                    <textarea id="dl-alasan" rows="2" required placeholder="Contoh: Pengantaran dokumen ke Kanwil DJKN / KPPN Pekanbaru..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-sky-500"></textarea>
                 </div>
 
                 <div class="flex justify-end pt-1">
-                    <button type="submit" class="px-6 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm shadow-lg transition flex items-center gap-2 border-b-2 border-amber-400">
+                    <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 border-b-2 border-amber-400">
                         <i class="fa-solid fa-briefcase text-amber-300"></i>
                         <span>Simpan Dinas Luar (Langsung Aktif)</span>
                     </button>
@@ -485,18 +528,21 @@
             </form>
 
             <!-- Daftar Riwayat Dinas Luar Pegawai -->
-            <div class="pt-4 border-t border-slate-200">
-                <h3 class="text-sm font-extrabold text-slate-900 mb-3">Riwayat Dinas Luar Anda</h3>
-                <div class="overflow-x-auto">
+            <div class="pt-3.5 sm:pt-4 border-t border-slate-200">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 mb-2.5">Riwayat Dinas Luar Anda</h3>
+                <!-- Tampilan Kartu Ringkas untuk HP -->
+                <div id="cards-dinasluar-user-mobile" class="sm:hidden space-y-2.5"></div>
+                <!-- Tampilan Tabel untuk Tablet / Desktop -->
+                <div class="hidden sm:block overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs sm:text-sm">
                         <thead>
-                            <tr class="border-b border-slate-200 text-slate-500 text-[11px] uppercase">
-                                <th class="py-2.5 px-3">No. Reg</th>
-                                <th class="py-2.5 px-3">Tanggal Dinas Luar</th>
-                                <th class="py-2.5 px-3">Durasi</th>
-                                <th class="py-2.5 px-3">Tujuan / Keterangan</th>
-                                <th class="py-2.5 px-3">Status</th>
-                                <th class="py-2.5 px-3 text-right">Aksi</th>
+                            <tr class="border-b border-slate-200 text-slate-500 text-[10px] sm:text-[11px] uppercase">
+                                <th class="py-2 px-2.5">No. Reg</th>
+                                <th class="py-2 px-2.5">Tanggal Dinas Luar</th>
+                                <th class="py-2 px-2.5">Durasi</th>
+                                <th class="py-2 px-2.5">Tujuan / Keterangan</th>
+                                <th class="py-2 px-2.5">Status</th>
+                                <th class="py-2 px-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="tabel-dinasluar-user-body" class="divide-y divide-slate-100"></tbody>
@@ -506,77 +552,83 @@
         </div>
 
         <!-- TAB 2 PEGAWAI: FORM AJUKAN CUTI BARU -->
-        <div id="user-view-ajukan" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="user-view-ajukan" class="hidden bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-3.5 sm:p-7 space-y-3.5 sm:space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                 <div>
-                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Formulir Permohonan Cuti Elektronik</h2>
-                    <p class="text-xs text-slate-500">Perhitungan hari kerja otomatis mengecualikan hari Sabtu, Minggu, Tanggal Merah Nasional, dan Jadwal OFF Satpam.</p>
+                    <h2 class="text-base sm:text-xl font-extrabold text-slate-900">Formulir Permohonan Cuti</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Hari libur akhir pekan, tanggal merah, & jadwal OFF Satpam otomatis dikecualikan.</p>
                 </div>
-                <span class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                <span class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] sm:text-xs font-bold shrink-0">
                     Sisa Cuti Tahunan: <span id="user-sisa-kuota-badge">12 / 12 Hari</span>
                 </span>
             </div>
 
-            <form onsubmit="submitPengajuanCuti(event)" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pemohon</label>
-                        <input type="text" id="cuti-nama" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+            <form onsubmit="submitPengajuanCuti(event)" class="space-y-3 sm:space-y-4">
+                <!-- Data Identitas Pemohon Ringkas -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 p-2.5 sm:p-0 rounded-2xl bg-slate-50/80 sm:bg-transparent border border-slate-200/70 sm:border-0">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Nama Pemohon</label>
+                        <input type="text" id="cuti-nama" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan</label>
-                        <input type="text" id="cuti-jabatan" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Jabatan</label>
+                        <input type="text" id="cuti-jabatan" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Cuti *</label>
-                        <select id="cuti-jenis" onchange="hitungDurasiCutiOtomatis()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                        <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 sm:text-slate-700 mb-0.5 sm:mb-1">Unit Kerja</label>
+                        <input type="text" id="cuti-unit-kerja" value="KPKNL Pekanbaru" readonly class="w-full px-3 py-2 rounded-xl bg-white sm:bg-slate-100 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
+                    </div>
+                </div>
+
+                <!-- Jenis Cuti & Rentang Tanggal -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 items-end">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Cuti *</label>
+                        <select id="cuti-jenis" onchange="hitungDurasiCutiOtomatis()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#003366]">
                             <option value="Cuti Tahunan">Cuti Tahunan</option>
                             <option value="Cuti Sakit">Cuti Sakit</option>
                             <option value="Cuti Alasan Penting">Cuti Alasan Penting</option>
                             <option value="Cuti Melahirkan">Cuti Melahirkan</option>
                         </select>
                     </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai *</label>
-                        <input type="date" id="cuti-tgl-mulai" required onchange="hitungDurasiCutiOtomatis()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai *</label>
+                        <input type="date" id="cuti-tgl-mulai" required onchange="hitungDurasiCutiOtomatis()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-[#003366]">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai *</label>
-                        <input type="date" id="cuti-tgl-selesai" required onchange="hitungDurasiCutiOtomatis()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
-                    </div>
-                    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
-                        <span class="text-xs font-semibold text-blue-900">Lama Cuti (Hari Kerja):</span>
-                        <span class="text-base font-extrabold text-blue-700"><span id="cuti-lama-hari-display">0</span> Hari</span>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai *</label>
+                        <input type="date" id="cuti-tgl-selesai" required onchange="hitungDurasiCutiOtomatis()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-[#003366]">
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
-                        <input type="checkbox" id="cuti-kecualikan-libur" checked onchange="hitungDurasiCutiOtomatis()" class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                <!-- Ringkasan Durasi Hari Kerja -->
+                <div class="bg-blue-50 border border-blue-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-check text-blue-700 text-sm"></i>
+                        <span class="text-xs font-bold text-blue-950">Total Lama Cuti (Hari Kerja):</span>
+                    </div>
+                    <span class="text-base sm:text-lg font-extrabold text-blue-700"><span id="cuti-lama-hari-display">0</span> Hari</span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <label class="inline-flex items-start sm:items-center gap-2 text-[11px] sm:text-xs font-medium text-slate-700 cursor-pointer select-none leading-snug">
+                        <input type="checkbox" id="cuti-kecualikan-libur" checked onchange="hitungDurasiCutiOtomatis()" class="w-4 h-4 mt-0.5 sm:mt-0 text-indigo-600 rounded border-slate-300 shrink-0">
                         <span>Kecualikan Sabtu, Minggu & Tanggal Merah Nasional secara otomatis</span>
                     </label>
                     <span id="cuti-holiday-info" class="hidden text-[11px] text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg font-medium"></span>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Kerja</label>
-                    <input type="text" id="cuti-unit-kerja" value="KPKNL Pekanbaru" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Alasan / Keterangan Cuti *</label>
+                    <textarea id="cuti-alasan" rows="3" required placeholder="Tuliskan keperluan atau alasan pengajuan cuti Anda..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-[#003366]"></textarea>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alasan / Keterangan Cuti *</label>
-                    <textarea id="cuti-alasan" rows="3" required placeholder="Tuliskan keperluan atau alasan pengajuan cuti Anda..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                </div>
-
-                <div class="flex items-center justify-between flex-wrap gap-3 pt-1">
-                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-                        <input type="checkbox" id="cuti-tte-pemohon" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <label class="inline-flex items-start sm:items-center gap-2 text-[11px] sm:text-xs font-semibold text-slate-700 cursor-pointer select-none leading-snug">
+                        <input type="checkbox" id="cuti-tte-pemohon" checked class="w-4 h-4 mt-0.5 sm:mt-0 text-indigo-600 rounded border-slate-300 shrink-0">
                         <span>Sertakan Tanda Tangan Elektronik (QR Barcode Pemohon) pada surat</span>
                     </label>
-                    <button type="submit" class="px-6 py-3 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm shadow-lg transition flex items-center gap-2 border-b-2 border-amber-400">
+                    <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 border-b-2 border-amber-400">
                         <i class="fa-solid fa-paper-plane text-amber-300"></i>
                         <span>Kirim Permohonan Cuti</span>
                     </button>
@@ -585,20 +637,23 @@
         </div>
 
         <!-- TAB 3 PEGAWAI: RIWAYAT PENGAJUAN & CETAK SURAT -->
-        <div id="user-view-riwayat" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-7 space-y-4">
+        <div id="user-view-riwayat" class="hidden bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-3.5 sm:p-7 space-y-3.5 sm:space-y-4">
             <div>
-                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Riwayat Pengajuan & Cetak Surat Cuti</h2>
-                <p class="text-xs text-slate-500">Klik tombol Lihat / Cetak untuk mengunduh PDF atau mencetak surat permohonan cuti resmi.</p>
+                <h2 class="text-base sm:text-xl font-extrabold text-slate-900">Riwayat Pengajuan & Cetak Surat Cuti</h2>
+                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Tekan tombol Lihat / Cetak untuk mengunduh PDF atau mencetak surat permohonan cuti resmi.</p>
             </div>
-            <div class="overflow-x-auto">
+            <!-- Tampilan Kartu Ringkas untuk HP -->
+            <div id="cards-riwayat-user-mobile" class="sm:hidden space-y-2.5"></div>
+            <!-- Tampilan Tabel untuk Tablet / Desktop -->
+            <div class="hidden sm:block overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
-                        <tr class="border-b border-slate-200 text-slate-500 text-[11px] uppercase">
-                            <th class="py-3 px-3">No. Reg</th>
-                            <th class="py-3 px-3">Jenis & Tanggal Cuti</th>
-                            <th class="py-3 px-3">Durasi</th>
-                            <th class="py-3 px-3">Status</th>
-                            <th class="py-3 px-3 text-right">Aksi</th>
+                        <tr class="border-b border-slate-200 text-slate-500 text-[10px] sm:text-[11px] uppercase">
+                            <th class="py-2.5 px-2.5">No. Reg</th>
+                            <th class="py-2.5 px-2.5">Jenis & Tanggal Cuti</th>
+                            <th class="py-2.5 px-2.5">Durasi</th>
+                            <th class="py-2.5 px-2.5">Status</th>
+                            <th class="py-2.5 px-2.5 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-riwayat-user-body" class="divide-y divide-slate-100"></tbody>
@@ -618,47 +673,41 @@
                 <h2 id="admin-panel-title" class="text-lg sm:text-2xl font-extrabold mt-1">Dasbor Pengelolaan E-Cuti & Presensi GPS</h2>
                 <p id="admin-panel-subtitle" class="text-xs text-sky-200 mt-0.5">KPKNL Pekanbaru • Verifikasi pengajuan cuti, pantau rekap kehadiran & kelola akun pengguna.</p>
             </div>
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-                <button type="button" id="btn-admin-tab-rekap" onclick="switchAdminTab('rekap')" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow">
-                    <i class="fa-solid fa-folder-open"></i> Data Rekap Cuti
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                <button type="button" id="btn-admin-tab-rekap" onclick="switchAdminTab('rekap')" class="px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 shadow">
+                    <i class="fa-solid fa-folder-open"></i> <span>Data Rekap Cuti</span>
                 </button>
-                <button type="button" id="btn-admin-tab-absensi" onclick="switchAdminTab('absensi')" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-location-dot"></i> Rekap Absensi GPS
+                <button type="button" id="btn-admin-tab-absensi" onclick="switchAdminTab('absensi')" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-location-dot"></i> <span>Rekap Absensi GPS</span>
                 </button>
-                <button type="button" id="btn-admin-tab-shift" onclick="switchAdminTab('shift')" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-calendar-week"></i> Jadwal Shift Satpam
+                <button type="button" id="btn-admin-tab-shift" onclick="switchAdminTab('shift')" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-calendar-week"></i> <span>Jadwal Shift Satpam</span>
                 </button>
-                <button type="button" id="btn-admin-tab-users" onclick="switchAdminTab('users')" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-users-gear"></i> Kelola User Pengguna
+                <button type="button" id="btn-admin-tab-users" onclick="switchAdminTab('users')" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-users-gear"></i> <span>Kelola User</span>
                     <span id="badge-pending-users" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">0</span>
                 </button>
-                <button type="button" id="btn-admin-tab-settings" onclick="switchAdminTab('settings')" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-sliders"></i> Pengaturan Kop & GPS
+                <button type="button" id="btn-admin-tab-settings" onclick="switchAdminTab('settings')" class="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-sliders"></i> <span>Pengaturan Kop & GPS</span>
                 </button>
             </div>
         </div>
 
         <!-- TAB ADMIN 1: DATA REKAP CUTI -->
         <div id="admin-view-rekap" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="bg-white rounded-2xl p-4 border border-amber-200 flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-bold text-amber-700 uppercase">Menunggu Pengesahan</p>
-                        <p id="stat-cuti-pending" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
-                    </div>
-                    <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg">
+            <div id="card-cuti-pending-banner" onclick="openPendingCutiModal(true)" title="Klik untuk melihat daftar pengajuan cuti yang menunggu pengesahan" class="hidden bg-white hover:bg-amber-50/60 rounded-2xl p-4 sm:p-5 border border-amber-200 flex items-center justify-between gap-4 shadow-sm cursor-pointer transition">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">
                         <i class="fa-solid fa-hourglass-half"></i>
                     </div>
-                </div>
-                <div class="bg-white rounded-2xl p-4 border border-emerald-200 flex items-center justify-between">
                     <div>
-                        <p class="text-xs font-bold text-emerald-700 uppercase">Disetujui / Terverifikasi</p>
-                        <p id="stat-cuti-approved" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
-                    </div>
-                    <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
-                        <i class="fa-solid fa-circle-check"></i>
+                        <p class="text-xs font-bold text-amber-700 uppercase">Menunggu Pengesahan</p>
+                        <p class="text-2xl font-extrabold text-slate-900 mt-0.5"><span id="stat-cuti-pending">0</span> <span class="text-xs font-semibold text-slate-500">Pengajuan</span></p>
                     </div>
                 </div>
+                <span class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-sm shrink-0">
+                    <i class="fa-solid fa-bell"></i> Lihat Pengajuan
+                </span>
             </div>
 
             <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
@@ -739,20 +788,6 @@
             </div>
 
             <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
-                <!-- Ringkasan Pegawai Belum Absen -->
-                <div id="admin-missed-absensi-box" class="p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="text-xs">
-                        <p class="font-extrabold text-amber-950 flex items-center gap-1.5">
-                            <i class="fa-solid fa-bell text-amber-600"></i>
-                            <span>Monitoring Belum Absen (<span id="admin-missed-date-label">-</span>): <span id="admin-missed-count" class="text-rose-700">0</span> Pegawai</span>
-                        </p>
-                        <p id="admin-missed-names" class="text-amber-900 mt-1 leading-relaxed">Memuat data...</p>
-                    </div>
-                    <button type="button" onclick="copyMissedAttendanceReminder()" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
-                        <i class="fa-brands fa-whatsapp text-sm"></i> Salin Pengingat WA
-                    </button>
-                </div>
-
                 <!-- Header & Toolbar Filter -->
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
                     <div>
@@ -760,6 +795,9 @@
                         <p class="text-xs text-slate-500">Terintegrasi otomatis dengan pengajuan cuti, Dinas Luar, dan jadwal shift Satpam.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openMissedAttendanceModal(true)" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition">
+                            <i class="fa-solid fa-bell text-amber-600"></i> Cek Belum Absen
+                        </button>
                         <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5">
                             <span class="text-[11px] font-bold text-slate-500">Dari:</span>
                             <input type="date" id="filter-absensi-date-start" onchange="renderAdminAbsensiTable()" class="text-xs bg-transparent outline-none">
@@ -1467,6 +1505,38 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL POP-UP MONITORING BELUM ABSEN (JAM KERJA) ==================== -->
+    <div id="modal-monitoring-belum-absen" onclick="if (event.target === this) closeMissedAttendanceModal();" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+    <!-- ==================== MODAL POP-UP PENGAJUAN CUTI MENUNGGU PENGESAHAN ==================== -->
+    <div id="modal-pending-cuti" onclick="if (event.target === this) closePendingCutiModal();" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
+            <div class="flex items-start justify-between gap-3 shrink-0">
+                <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-lg">
+                        <i class="fa-solid fa-file-signature"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Pengajuan Cuti Menunggu Pengesahan</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Terdapat <span id="modal-pending-cuti-count" class="font-extrabold text-amber-700">0</span> permohonan cuti yang perlu ditinjau.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePendingCutiModal()" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div id="modal-pending-cuti-list" class="overflow-y-auto divide-y divide-slate-100 border border-amber-200 rounded-2xl bg-amber-50/30 flex-1"></div>
+            <div class="pt-1 flex items-center justify-end gap-2 shrink-0">
+                <button type="button" onclick="closePendingCutiModal()" class="px-5 py-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL KONFIRMASI PULANG SEBELUM WAKTUNYA (< 17:00) ==================== -->
     <div id="modal-konfirmasi-pulang-awal" onclick="if (event.target === this) closeKonfirmasiPulangAwalModal();" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
@@ -1485,6 +1555,29 @@
                 <button type="button" onclick="closeKonfirmasiPulangAwalModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
                 <button type="button" onclick="konfirmasiLanjutAbsenPulangAwal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow">
                     <i class="fa-solid fa-check"></i> Ya, Teruskan Absen Pulang
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL KONFIRMASI ABSEN MASUK SAAT LIBUR ==================== -->
+    <div id="modal-konfirmasi-absen-libur" onclick="if (event.target === this) closeKonfirmasiAbsenLiburModal();" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-lg">
+                    <i class="fa-solid fa-calendar-xmark"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Peringatan Absen di Hari Libur</h3>
+                    <p id="konfirmasi-absen-libur-text" class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                        Hari ini tercatat sebagai hari libur. Apakah Anda yakin ingin tetap melakukan Absen Masuk?
+                    </p>
+                </div>
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+                <button type="button" onclick="closeKonfirmasiAbsenLiburModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+                <button type="button" onclick="konfirmasiLanjutAbsenLibur()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-check"></i> Ya, Saya Yakin Absen Masuk
                 </button>
             </div>
         </div>
@@ -1578,6 +1671,152 @@
         const LOCAL_BACKUP_KEY = "ecuti_absensi_kpknl_pku_backup_v1";
         const REMEMBER_USER_KEY = "ecuti_kpknl_pku_remembered_user_v1";
         const ACTIVE_SESSION_KEY = "ecuti_kpknl_pku_active_session_v1";
+        const QUICK_LOGIN_KEY = "ecuti_kpknl_pku_quick_login_v1";
+
+        function saveQuickLoginProfile(user, isAdmin, adminRole) {
+            try {
+                if (!user) return;
+                localStorage.setItem(QUICK_LOGIN_KEY, JSON.stringify({
+                    id: user.id,
+                    nama: user.nama,
+                    jabatan: user.jabatan,
+                    username: user.username,
+                    pin: user.pin,
+                    isAdmin: Boolean(isAdmin),
+                    adminRole: adminRole || null
+                }));
+                renderQuickLoginCard();
+            } catch (e) {}
+        }
+
+        function getQuickLoginProfile() {
+            try {
+                const raw = localStorage.getItem(QUICK_LOGIN_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function hapusQuickLoginAccount() {
+            try {
+                localStorage.removeItem(QUICK_LOGIN_KEY);
+            } catch (e) {}
+            renderQuickLoginCard();
+            showToast("Akun cepat dihapus dari perangkat ini.", "info");
+        }
+
+        function renderQuickLoginCard() {
+            const box = document.getElementById("quick-login-box");
+            const nameEl = document.getElementById("quick-login-name");
+            const subEl = document.getElementById("quick-login-sub");
+            if (!box || !nameEl || !subEl) return;
+
+            const saved = getQuickLoginProfile();
+            if (!saved || !saved.username) {
+                box.classList.add("hidden");
+                return;
+            }
+            nameEl.textContent = saved.nama || saved.username;
+            subEl.textContent = `${saved.jabatan || "Pegawai"} • @${saved.username}`;
+            box.classList.remove("hidden");
+        }
+
+        async function executeQuickLoginSuccess(saved, modeLabel = "Masuk Sekali Klik") {
+            if (saved.isAdmin) {
+                if (saved.id === "ADMIN-DEFAULT") {
+                    const adminObj = {
+                        id: "ADMIN-DEFAULT",
+                        nama: saved.nama || "Admin Satker KPKNL Pekanbaru",
+                        jabatan: "Admin / Perekap Satker",
+                        username: "admin",
+                        pin: String(appState.settings.adminPin || saved.pin || "123456"),
+                        status: "active"
+                    };
+                    enterAdminDashboard(adminObj, "admin");
+                    showToast(`${modeLabel} berhasil (${adminObj.nama}).`, "success");
+                    return;
+                }
+                if (appState.usersList.length === 0) await syncFromCloud(true);
+                const latestAdmin = appState.usersList.find(u => u.id === saved.id) || saved;
+                if (latestAdmin.status && latestAdmin.status !== "active") {
+                    showToast("Akun Anda belum aktif.", "warning");
+                    return;
+                }
+                enterAdminDashboard(latestAdmin, saved.adminRole || (isKasubagAccount(latestAdmin) ? "kasubag" : "admin"));
+                showToast(`${modeLabel} berhasil (${latestAdmin.nama}).`, "success");
+                return;
+            }
+
+            if (appState.usersList.length === 0) await syncFromCloud(true);
+            const latestUser = appState.usersList.find(u => u.id === saved.id) || saved;
+            if (latestUser.status && latestUser.status !== "active") {
+                showToast("Akun Anda masih menunggu persetujuan Admin.", "warning");
+                return;
+            }
+            enterPegawaiDashboard(latestUser);
+            showToast(`${modeLabel} berhasil!`, "success");
+        }
+
+        async function handleQuickOneTapLogin() {
+            const saved = getQuickLoginProfile();
+            if (!saved) {
+                showToast("Belum ada akun tersimpan di perangkat ini.", "warning");
+                return;
+            }
+            await executeQuickLoginSuccess(saved, "Login Sekali Klik");
+        }
+
+        async function handleBiometricQuickLogin() {
+            const saved = getQuickLoginProfile();
+            if (!saved) {
+                showToast("Silakan login manual sekali terlebih dahulu untuk mengaktifkan biometrik.", "warning");
+                return;
+            }
+
+            if (!window.PublicKeyCredential || !navigator.credentials) {
+                showToast("Perangkat/browser tidak mendukung WebAuthn, melanjutkan dengan Masuk Sekali Klik...", "info");
+                await executeQuickLoginSuccess(saved, "Login Cepat");
+                return;
+            }
+
+            try {
+                const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (!avail) {
+                    await executeQuickLoginSuccess(saved, "Login Cepat");
+                    return;
+                }
+
+                const challenge = new Uint8Array(32);
+                window.crypto.getRandomValues(challenge);
+                const userIdBytes = new TextEncoder().encode(String(saved.id || saved.username));
+
+                await navigator.credentials.create({
+                    publicKey: {
+                        challenge,
+                        rp: { name: "Portal PPNPN KPKNL Pekanbaru" },
+                        user: {
+                            id: userIdBytes,
+                            name: String(saved.username),
+                            displayName: String(saved.nama || saved.username)
+                        },
+                        pubKeyCredParams: [
+                            { type: "public-key", alg: -7 },
+                            { type: "public-key", alg: -257 }
+                        ],
+                        authenticatorSelection: {
+                            authenticatorAttachment: "platform",
+                            userVerification: "required"
+                        },
+                        timeout: 60000
+                    }
+                });
+
+                await executeQuickLoginSuccess(saved, "Verifikasi Biometrik");
+            } catch (err) {
+                showToast("Verifikasi Sidik Jari / Face ID dibatalkan atau gagal.", "warning");
+            }
+        }
 
         function saveActiveSession(user, isAdmin, adminRole) {
             try {
@@ -1820,12 +2059,10 @@
             },
 
             async listDocs(col) {
-                const authed = await this.ensureAuth();
-                if (!authed) return null;
+                await this.ensureAuth();
                 try {
-                    const res = await fetch(`${this.baseUrl()}/${col}?pageSize=500`, {
-                        headers: { Authorization: `Bearer ${this.idToken}` }
-                    });
+                    const headers = this.idToken ? { Authorization: `Bearer ${this.idToken}` } : {};
+                    const res = await fetch(`${this.baseUrl()}/${col}?pageSize=500`, { headers });
                     ServerClock.updateFromResponse(res);
                     if (!res.ok) {
                         this.lastError = `HTTP ${res.status}`;
@@ -1848,12 +2085,10 @@
             },
 
             async getDoc(col, docId) {
-                const authed = await this.ensureAuth();
-                if (!authed) return null;
+                await this.ensureAuth();
                 try {
-                    const res = await fetch(`${this.baseUrl()}/${col}/${encodeURIComponent(docId)}`, {
-                        headers: { Authorization: `Bearer ${this.idToken}` }
-                    });
+                    const headers = this.idToken ? { Authorization: `Bearer ${this.idToken}` } : {};
+                    const res = await fetch(`${this.baseUrl()}/${col}/${encodeURIComponent(docId)}`, { headers });
                     ServerClock.updateFromResponse(res);
                     if (!res.ok) return null;
                     const d = await res.json();
@@ -1868,17 +2103,15 @@
             },
 
             async setDoc(col, docId, data) {
-                const authed = await this.ensureAuth();
-                if (!authed) return false;
+                await this.ensureAuth();
                 try {
                     const fields = {};
                     for (const [k, v] of Object.entries(data)) fields[k] = this.toFsVal(v);
+                    const headers = { "Content-Type": "application/json" };
+                    if (this.idToken) headers.Authorization = `Bearer ${this.idToken}`;
                     const res = await fetch(`${this.baseUrl()}/${col}/${encodeURIComponent(docId)}`, {
                         method: "PATCH",
-                        headers: {
-                            "Content-Type": "application/json",
-                            Authorization: `Bearer ${this.idToken}`
-                        },
+                        headers,
                         body: JSON.stringify({ fields })
                     });
                     ServerClock.updateFromResponse(res);
@@ -1894,12 +2127,12 @@
             },
 
             async deleteDoc(col, docId) {
-                const authed = await this.ensureAuth();
-                if (!authed) return false;
+                await this.ensureAuth();
                 try {
+                    const headers = this.idToken ? { Authorization: `Bearer ${this.idToken}` } : {};
                     const res = await fetch(`${this.baseUrl()}/${col}/${encodeURIComponent(docId)}`, {
                         method: "DELETE",
-                        headers: { Authorization: `Bearer ${this.idToken}` }
+                        headers
                     });
                     ServerClock.updateFromResponse(res);
                     return res.ok;
@@ -1984,6 +2217,35 @@
         function konfirmasiLanjutAbsenPulangAwal() {
             closeKonfirmasiPulangAwalModal();
             rekamAbsensi("pulang", true);
+        }
+
+        function getHolidayReasonForUserToday(user, todayIso) {
+            if (!user) return null;
+            if (isSatpamUser(user)) {
+                const shiftToday = getSatpamShiftForDate(user.id, todayIso);
+                if (shiftToday === "OFF") {
+                    return "jadwal Libur Shift (OFF) Anda";
+                }
+                return null;
+            }
+            const holidayName = DEFAULT_HOLIDAYS[todayIso] || appState.settings.customHolidays?.[todayIso];
+            if (holidayName) {
+                return `Hari Libur (${holidayName})`;
+            }
+            const [y, m, d] = todayIso.split("-").map(Number);
+            const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+            if (dow === 0) return "hari libur akhir pekan (Minggu)";
+            if (dow === 6) return "hari libur akhir pekan (Sabtu)";
+            return null;
+        }
+
+        function closeKonfirmasiAbsenLiburModal() {
+            document.getElementById("modal-konfirmasi-absen-libur")?.classList.add("hidden");
+        }
+
+        function konfirmasiLanjutAbsenLibur() {
+            closeKonfirmasiAbsenLiburModal();
+            rekamAbsensi("masuk", true);
         }
 
         // ==================== NOTIFIKASI HP & SUARA PENGINGAT ====================
@@ -2345,6 +2607,7 @@
             appState.isAdmin = false;
             appState.adminRole = null;
             saveActiveSession(user, false, null);
+            saveQuickLoginProfile(user, false, null);
 
             document.getElementById("auth-screen")?.classList.add("hidden");
             document.getElementById("admin-dashboard")?.classList.add("hidden");
@@ -2369,6 +2632,7 @@
 
             updateUserQuotaDisplay();
             switchUserTab("absensi");
+            window.scrollTo({ top: 0, behavior: "instant" });
             refreshUserGpsLocation();
             updateMobileNotifButtonStatus();
             requestMobileNotificationPermission(false);
@@ -2381,6 +2645,7 @@
             appState.isAdmin = true;
             appState.adminRole = role;
             saveActiveSession(user, true, role);
+            saveQuickLoginProfile(user, true, role);
 
             document.getElementById("auth-screen")?.classList.add("hidden");
             document.getElementById("pegawai-dashboard")?.classList.add("hidden");
@@ -2416,6 +2681,7 @@
             if (shiftTglEnd && !shiftTglEnd.value) shiftTglEnd.value = today;
 
             switchAdminTab("rekap");
+            window.scrollTo({ top: 0, behavior: "instant" });
             refreshAllActiveViews();
             if (!silent) showToast(`Berhasil masuk sebagai ${user.nama}.`, "success");
         }
@@ -2432,6 +2698,7 @@
             document.getElementById("auth-screen")?.classList.remove("hidden");
             document.getElementById("login-pin").value = "";
             loadRememberedUsername();
+            renderQuickLoginCard();
             showToast("Anda telah keluar dari portal.", "info");
         }
 
@@ -2525,6 +2792,7 @@
 
         // ==================== NAVIGASI TAB PEGAWAI & ADMIN ====================
         function switchUserTab(tabName) {
+            window.scrollTo({ top: 0, behavior: "instant" });
             const views = ["absensi", "dinasluar", "ajukan", "riwayat"];
             views.forEach(v => {
                 const el = document.getElementById(`user-view-${v}`);
@@ -2532,8 +2800,8 @@
                 if (el) el.classList.toggle("hidden", v !== tabName);
                 if (btn) {
                     btn.className = v === tabName
-                        ? "px-3.5 py-2.5 rounded-xl bg-[#003366] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow transition"
-                        : "px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition";
+                        ? "w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-[#003366] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow transition"
+                        : "w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition";
                 }
             });
             if (tabName === "absensi") {
@@ -2554,11 +2822,12 @@
             views.forEach(v => {
                 const el = document.getElementById(`admin-view-${v}`);
                 const btn = document.getElementById(`btn-admin-tab-${v}`);
+                const spanClass = v === "settings" ? "col-span-2 sm:col-span-1 " : "";
                 if (el) el.classList.toggle("hidden", v !== tabName);
                 if (btn) {
                     btn.className = v === tabName
-                        ? "shrink-0 px-3.5 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow"
-                        : "shrink-0 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition";
+                        ? `${spanClass}px-3 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 shadow`
+                        : `${spanClass}px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition`;
                 }
             });
             if (tabName === "rekap") renderAdminRekapTable();
@@ -2586,6 +2855,7 @@
 
         function refreshUserGpsLocation() {
             const coordsLabel = document.getElementById("absensi-coords-label");
+            const liveDistEl = document.getElementById("absensi-live-distance");
             const mapFrame = document.getElementById("absensi-map-frame");
             const oLat = Number(appState.settings.officeLat) || 0.4803904;
             const oLng = Number(appState.settings.officeLng) || 101.4534672;
@@ -2597,6 +2867,7 @@
 
             if (!navigator.geolocation) {
                 if (coordsLabel) coordsLabel.textContent = "GPS tidak didukung perangkat";
+                if (liveDistEl) liveDistEl.innerHTML = `<i class="fa-solid fa-location-crosshairs text-rose-300 text-[10px]"></i><span>GPS tidak didukung perangkat</span>`;
                 return;
             }
 
@@ -2614,12 +2885,25 @@
                     if (coordsLabel) {
                         coordsLabel.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} (${dist} m)`;
                     }
+                    if (liveDistEl) {
+                        const statusText = dist <= maxRad ? "Dalam radius kantor" : "Di luar radius kantor";
+                        const iconColor = dist <= maxRad ? "text-emerald-300" : "text-rose-300";
+                        liveDistEl.innerHTML = `<i class="fa-solid fa-location-dot ${iconColor} text-[10px]"></i><span>Jarak dari kantor: <strong>${dist.toLocaleString("id-ID")} m</strong> (${statusText})</span>`;
+                    }
                     if (mapFrame) {
-                        mapFrame.src = `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+                        const newSrc = `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+                        if (mapFrame.src !== newSrc) {
+                            const scrollYBefore = window.scrollY;
+                            mapFrame.src = newSrc;
+                            if (scrollYBefore === 0) {
+                                setTimeout(() => window.scrollTo(0, 0), 50);
+                            }
+                        }
                     }
                 },
                 () => {
                     if (coordsLabel) coordsLabel.textContent = "Aktifkan izin lokasi/GPS";
+                    if (liveDistEl) liveDistEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-300 text-[10px]"></i><span>Aktifkan izin lokasi/GPS untuk melihat jarak</span>`;
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
             );
@@ -2803,6 +3087,22 @@
                 }
             }
 
+            if (tipe === "masuk" && !bypassEarlyConfirm) {
+                const todayIso = getTodayISODate();
+                const holidayReason = getHolidayReasonForUserToday(user, todayIso);
+                if (holidayReason) {
+                    const modalLibur = document.getElementById("modal-konfirmasi-absen-libur");
+                    const textLibur = document.getElementById("konfirmasi-absen-libur-text");
+                    if (textLibur) {
+                        textLibur.textContent = `Hari ini (${formatTanggalIndonesia(todayIso)}) tercatat sebagai ${holidayReason}. Apakah Anda yakin ingin tetap melakukan Absen Masuk?`;
+                    }
+                    if (modalLibur) {
+                        modalLibur.classList.remove("hidden");
+                        return;
+                    }
+                }
+            }
+
             if (appState.gpsState.distanceMeters === null) {
                 showToast("Titik GPS belum terdeteksi. Izinkan akses lokasi pada perangkat Anda.", "warning");
                 refreshUserGpsLocation();
@@ -2970,6 +3270,7 @@
 
         function renderUserDinasLuarTable() {
             const tbody = document.getElementById("tabel-dinasluar-user-body");
+            const mobileCards = document.getElementById("cards-dinasluar-user-mobile");
             if (!tbody || !appState.currentUser) return;
             const rows = appState.rekapList
                 .filter(r => r.userId === appState.currentUser.id && r.jenisCuti === "Dinas Luar")
@@ -2977,7 +3278,26 @@
 
             if (rows.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-xs text-slate-400">Belum ada catatan Dinas Luar.</td></tr>`;
+                if (mobileCards) mobileCards.innerHTML = `<div class="py-5 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Belum ada catatan Dinas Luar.</div>`;
                 return;
+            }
+
+            if (mobileCards) {
+                mobileCards.innerHTML = rows.map(r => `
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <span class="inline-block px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">Aktif • ${r.lamaHari} Hari</span>
+                                <p class="text-xs font-extrabold text-slate-900 mt-1">${formatTanggalIndonesia(r.tglMulai)} s.d. ${formatTanggalIndonesia(r.tglSelesai)}</p>
+                                <p class="text-[10px] font-mono text-slate-400 mt-0.5">${r.noReg || r.id}</p>
+                            </div>
+                            <button type="button" onclick="hapusPengajuanCuti('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold shrink-0">
+                                <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-600 leading-relaxed bg-white px-2.5 py-2 rounded-xl border border-slate-100">${r.alasan || "-"}</p>
+                    </div>
+                `).join("");
             }
 
             tbody.innerHTML = rows.map(r => `
@@ -3097,6 +3417,7 @@
 
         function renderUserRiwayatTable() {
             const tbody = document.getElementById("tabel-riwayat-user-body");
+            const mobileCards = document.getElementById("cards-riwayat-user-mobile");
             if (!tbody || !appState.currentUser) return;
             const rows = appState.rekapList
                 .filter(r => r.userId === appState.currentUser.id && r.jenisCuti !== "Dinas Luar")
@@ -3104,7 +3425,36 @@
 
             if (rows.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada pengajuan cuti.</td></tr>`;
+                if (mobileCards) mobileCards.innerHTML = `<div class="py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Belum ada pengajuan cuti.</div>`;
                 return;
+            }
+
+            if (mobileCards) {
+                mobileCards.innerHTML = rows.map(r => {
+                    const approved = r.status === "Disetujui / Terverifikasi";
+                    const badge = approved
+                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Disetujui</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Menunggu</span>`;
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs font-extrabold text-slate-900">${r.jenisCuti}</span>
+                                        <span class="text-[11px] font-bold text-[#003366]">• ${r.lamaHari} Hari</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600 mt-0.5">${formatTanggalIndonesia(r.tglMulai)} s.d. ${formatTanggalIndonesia(r.tglSelesai)}</p>
+                                    <p class="text-[10px] font-mono text-slate-400 mt-0.5">${r.noReg || r.id}</p>
+                                </div>
+                                ${badge}
+                            </div>
+                            ${r.alasan ? `<p class="text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-xl border border-slate-100 italic">"${r.alasan}"</p>` : ""}
+                            <button type="button" onclick="openSuratModal('${r.id}')" class="w-full py-2.5 px-3 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-print text-amber-300"></i> Lihat / Cetak Surat Cuti
+                            </button>
+                        </div>
+                    `;
+                }).join("");
             }
 
             tbody.innerHTML = rows.map(r => {
@@ -3132,15 +3482,76 @@
         }
 
         // ==================== ADMIN: REKAP CUTI, PENGESAHAN & EDIT CUTI ====================
+        let lastAutoPendingCutiPopupKey = "";
+
+        function openPendingCutiModal(manualTrigger = false) {
+            const pendingList = appState.rekapList.filter(
+                r => r.jenisCuti !== "Dinas Luar" && r.status !== "Disetujui / Terverifikasi"
+            );
+            const countEl = document.getElementById("modal-pending-cuti-count");
+            const listEl = document.getElementById("modal-pending-cuti-list");
+            if (countEl) countEl.textContent = pendingList.length;
+
+            if (!manualTrigger && pendingList.length === 0) return;
+
+            if (listEl) {
+                if (pendingList.length === 0) {
+                    listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Tidak ada pengajuan cuti yang menunggu pengesahan saat ini.</div>`;
+                } else {
+                    listEl.innerHTML = pendingList.map((r, i) => `
+                        <div class="p-3.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-0.5">
+                                <p class="text-xs font-extrabold text-slate-900">${i + 1}. ${r.nama} <span class="font-normal text-slate-500">(${r.jabatan})</span></p>
+                                <p class="text-[11px] font-semibold text-[#003366]">${r.jenisCuti} • ${r.lamaHari} Hari Kerja</p>
+                                <p class="text-[11px] text-slate-600">${formatTanggalIndonesia(r.tglMulai)} s.d. ${formatTanggalIndonesia(r.tglSelesai)}</p>
+                                <p class="text-[11px] text-slate-500 italic">"${r.alasan || "-"}"</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="sahkanPengajuanCuti('${r.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm">
+                                    <i class="fa-solid fa-check"></i> Sahkan
+                                </button>
+                                <button type="button" onclick="closePendingCutiModal(); openSuratModal('${r.id}');" title="Lihat Surat" class="px-2.5 py-1.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold">
+                                    <i class="fa-solid fa-print"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join("");
+                }
+            }
+
+            document.getElementById("modal-pending-cuti")?.classList.remove("hidden");
+        }
+
+        function closePendingCutiModal() {
+            document.getElementById("modal-pending-cuti")?.classList.add("hidden");
+        }
+
         function renderAdminRekapTable() {
             const tbody = document.getElementById("tabel-admin-rekap-body");
             if (!tbody) return;
 
             const cutiOnly = appState.rekapList.filter(r => r.jenisCuti !== "Dinas Luar");
-            const pendingCount = cutiOnly.filter(r => r.status !== "Disetujui / Terverifikasi").length;
-            const approvedCount = cutiOnly.filter(r => r.status === "Disetujui / Terverifikasi").length;
-            document.getElementById("stat-cuti-pending").textContent = pendingCount;
-            document.getElementById("stat-cuti-approved").textContent = approvedCount;
+            const pendingList = cutiOnly.filter(r => r.status !== "Disetujui / Terverifikasi");
+            const pendingCount = pendingList.length;
+            const pendingCardEl = document.getElementById("card-cuti-pending-banner");
+            const statPendingEl = document.getElementById("stat-cuti-pending");
+            if (statPendingEl) statPendingEl.textContent = pendingCount;
+            if (pendingCardEl) {
+                if (pendingCount > 0) pendingCardEl.classList.remove("hidden");
+                else pendingCardEl.classList.add("hidden");
+            }
+
+            // Tampilkan pop-up otomatis jika terdapat pengajuan cuti yang menunggu pengesahan
+            const rekapView = document.getElementById("admin-view-rekap");
+            const isRekapVisible = rekapView && !rekapView.classList.contains("hidden");
+            const pendingIdsKey = pendingList.map(p => p.id).sort().join(",");
+            if (appState.isAdmin && isRekapVisible && pendingCount > 0 && lastAutoPendingCutiPopupKey !== pendingIdsKey) {
+                lastAutoPendingCutiPopupKey = pendingIdsKey;
+                openPendingCutiModal(false);
+            } else if (pendingCount === 0) {
+                lastAutoPendingCutiPopupKey = "";
+                closePendingCutiModal();
+            }
 
             const q = (document.getElementById("filter-rekap-search")?.value || "").toLowerCase();
             const st = document.getElementById("filter-rekap-status")?.value || "ALL";
@@ -3213,6 +3624,9 @@
             item.tglDisetujui = getTodayISODate();
             saveLocalBackup();
             renderAdminRekapTable();
+            if (!document.getElementById("modal-pending-cuti")?.classList.contains("hidden")) {
+                openPendingCutiModal(false);
+            }
             await CloudBridge.setDoc("pengajuan_cuti", item.id, item);
             showToast(`Pengajuan cuti ${item.nama} berhasil disahkan dengan QR TTE.`, "success");
         }
@@ -3308,9 +3722,47 @@
 
         // ==================== ADMIN: REKAP ABSENSI GPS & POP-UP STATUS PERSONEL ====================
         let currentStatusSummaryGroups = { HADIR: [], CUTI: [], OFF: [], MISSED: [], date: "" };
+        let lastAutoMissedPopupKey = "";
+
+        function isWorkingHoursForAdminReminder(isoDate) {
+            if (!isoDate || isNonWorkingDayForRegularStaff(isoDate)) return false;
+            const p = ServerClock.wibParts();
+            const today = getTodayISODate();
+            if (isoDate !== today) return false;
+            return p.hours >= 8 && p.hours < 19;
+        }
+
+        function openMissedAttendanceModal(manualTrigger = false) {
+            const groups = currentStatusSummaryGroups;
+            const dateStr = groups.date || getTodayISODate();
+            const list = groups.MISSED || [];
+            document.getElementById("admin-missed-date-label").textContent = formatTanggalIndonesia(dateStr);
+            document.getElementById("admin-missed-count").textContent = list.length;
+            document.getElementById("admin-missed-names").textContent = list.length > 0
+                ? list.map(m => `${m.user.nama} (${m.user.jabatan})`).join(", ")
+                : isNonWorkingDayForRegularStaff(dateStr)
+                    ? "Hari libur / akhir pekan — tidak ada kewajiban absen reguler."
+                    : "Seluruh personel yang bertugas sudah tercatat hadir / cuti / dinas luar.";
+
+            if (!manualTrigger && list.length === 0) return;
+            document.getElementById("modal-monitoring-belum-absen")?.classList.remove("hidden");
+        }
+
+        function closeMissedAttendanceModal() {
+            document.getElementById("modal-monitoring-belum-absen")?.classList.add("hidden");
+        }
+
+        function isNonWorkingDayForRegularStaff(isoDate) {
+            if (!isoDate || !isoDate.includes("-")) return false;
+            const [y, m, d] = isoDate.split("-").map(Number);
+            const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+            if (dow === 0 || dow === 6) return true;
+            return Boolean(DEFAULT_HOLIDAYS[isoDate] || appState.settings.customHolidays?.[isoDate]);
+        }
 
         function computeDailyPersonnelStatus(targetDate) {
             const activePegawai = appState.usersList.filter(u => u.status === "active" && !isKasubagAccount(u));
+            const isHolidayOrWeekend = isNonWorkingDayForRegularStaff(targetDate);
             const hadir = [];
             const cuti = [];
             const off = [];
@@ -3319,7 +3771,8 @@
             activePegawai.forEach(u => {
                 const abs = appState.absensiList.find(a => a.userId === u.id && a.tanggal === targetDate);
                 const leave = getActiveLeaveOrDinasLuar(u.id, targetDate);
-                const shift = isSatpamUser(u) ? getSatpamShiftForDate(u.id, targetDate) : null;
+                const isSatpam = isSatpamUser(u);
+                const shift = isSatpam ? getSatpamShiftForDate(u.id, targetDate) : null;
 
                 if (abs && abs.jamMasuk) {
                     hadir.push({
@@ -3331,11 +3784,13 @@
                         user: u,
                         info: `${leave.jenisCuti}: ${leave.alasan || "-"}`
                     });
-                } else if (shift === "OFF") {
+                } else if (shift === "OFF" || (!isSatpam && isHolidayOrWeekend)) {
                     off.push({
                         user: u,
-                        info: "Jadwal Libur Shift (OFF)"
+                        info: shift === "OFF" ? "Jadwal Libur Shift (OFF)" : "Hari Libur / Akhir Pekan"
                     });
+                } else if (isSatpam && shift !== "PAGI" && shift !== "MALAM") {
+                    // Satpam tanpa jadwal shift aktif di tanggal tersebut tidak dihitung bolos/missed
                 } else {
                     missed.push({
                         user: u,
@@ -3410,11 +3865,14 @@
             document.getElementById("stat-abs-off").textContent = groups.OFF.length;
             document.getElementById("stat-abs-missed").textContent = groups.MISSED.length;
 
-            document.getElementById("admin-missed-date-label").textContent = formatTanggalIndonesia(summaryDate);
-            document.getElementById("admin-missed-count").textContent = groups.MISSED.length;
-            document.getElementById("admin-missed-names").textContent = groups.MISSED.length > 0
-                ? groups.MISSED.map(m => `${m.user.nama} (${m.user.jabatan})`).join(", ")
-                : "Seluruh personel yang bertugas sudah tercatat hadir / cuti / dinas luar.";
+            // Pop-up otomatis hanya saat jam kerja aktif (Senin-Jumat, bukan libur, >= 08:00 WIB)
+            const activeTabView = document.getElementById("admin-view-absensi");
+            const isAbsensiTabVisible = activeTabView && !activeTabView.classList.contains("hidden");
+            const popupKey = `${summaryDate}_${groups.MISSED.length}`;
+            if (appState.isAdmin && isAbsensiTabVisible && isWorkingHoursForAdminReminder(summaryDate) && groups.MISSED.length > 0 && lastAutoMissedPopupKey !== popupKey) {
+                lastAutoMissedPopupKey = popupKey;
+                openMissedAttendanceModal(false);
+            }
 
             // Susun baris gabungan dari seluruh tanggal dalam rentang
             const activePegawai = appState.usersList.filter(u => u.status === "active" && !isKasubagAccount(u));
@@ -3432,21 +3890,23 @@
 
             const combinedRows = [];
             dates.reverse().forEach(dt => {
+                const isHolidayOrWeekend = isNonWorkingDayForRegularStaff(dt);
                 activePegawai.forEach(u => {
                     const abs = appState.absensiList.find(a => a.userId === u.id && a.tanggal === dt);
                     const leave = getActiveLeaveOrDinasLuar(u.id, dt);
-                    const shift = isSatpamUser(u) ? getSatpamShiftForDate(u.id, dt) : null;
+                    const isSatpam = isSatpamUser(u);
+                    const shift = isSatpam ? getSatpamShiftForDate(u.id, dt) : null;
 
                     let type = "BELUM";
                     if (abs && abs.jamMasuk) type = "HADIR";
                     else if (leave) type = "CUTI";
-                    else if (shift === "OFF") type = "OFF";
+                    else if (shift === "OFF" || (!isSatpam && isHolidayOrWeekend)) type = "OFF";
                     else if (!abs) return;
 
                     if (stFilter !== "ALL" && type !== stFilter) return;
                     if (q && !(u.nama || "").toLowerCase().includes(q)) return;
 
-                    combinedRows.push({ dt, u, abs, leave, shift, type });
+                    combinedRows.push({ dt, u, abs, leave, shift, type, isHolidayOrWeekend });
                 });
             });
 
@@ -3470,8 +3930,8 @@
                     statusHtml = `<span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">${row.leave.jenisCuti}</span>`;
                     ketHtml = row.leave.alasan || "-";
                 } else if (row.type === "OFF") {
-                    statusHtml = `<span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">Libur Shift (OFF)</span>`;
-                    ketHtml = "Jadwal libur piket Satpam";
+                    statusHtml = `<span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">${row.shift === "OFF" ? "Libur Shift (OFF)" : "Libur / Akhir Pekan"}</span>`;
+                    ketHtml = row.shift === "OFF" ? "Jadwal libur piket Satpam" : (DEFAULT_HOLIDAYS[row.dt] || appState.settings.customHolidays?.[row.dt] || "Sabtu / Minggu");
                 }
 
                 return `
@@ -4204,6 +4664,7 @@
         window.addEventListener("DOMContentLoaded", async () => {
             loadLocalBackup();
             loadRememberedUsername();
+            renderQuickLoginCard();
             updateLiveClockDisplay();
             setInterval(updateLiveClockDisplay, 1000);
             setInterval(() => {
