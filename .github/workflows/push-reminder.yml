@@ -1,0 +1,30 @@
+name: Pengingat Presensi Otomatis KPKNL Pekanbaru
+
+on:
+  schedule:
+    # Pukul 08:00 WIB (01:00 UTC) Senin - Jumat
+    - cron: '0 1 * * 1-5'
+    # Pukul 17:30 WIB (10:30 UTC) Senin - Jumat
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Kirim Push Notifikasi Pengingat
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: node send-push-reminder.js
