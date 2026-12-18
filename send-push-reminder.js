@@ -9,6 +9,17 @@ const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "ISI_VAPID_PRIVATE_KE
 const PROJECT_ID = "e-cuti-kpknl-pekanbaru";
 const APP_ID = "e-cuti-kpknl-pekanbaru";
 
+const DEFAULT_HOLIDAYS = new Set([
+    "2025-01-01", "2025-01-27", "2025-01-29", "2025-03-29", "2025-03-31",
+    "2025-04-01", "2025-04-18", "2025-05-01", "2025-05-12", "2025-05-29",
+    "2025-06-01", "2025-06-06", "2025-06-27", "2025-08-17", "2025-09-05",
+    "2025-12-25",
+    "2026-01-01", "2026-01-16", "2026-02-17", "2026-03-19", "2026-03-20",
+    "2026-03-21", "2026-04-03", "2026-05-01", "2026-05-14", "2026-05-27",
+    "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25",
+    "2026-12-25"
+]);
+
 webpush.setVapidDetails(
     "mailto:kpknlpekanbaru@kemenkeu.go.id",
     VAPID_PUBLIC_KEY,
@@ -18,6 +29,29 @@ webpush.setVapidDetails(
 function getTodayWibISO() {
     const wib = new Date(Date.now() + 7 * 3600 * 1000);
     return wib.toISOString().slice(0, 10);
+}
+
+function isWeekendWib(isoDate) {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return dow === 0 || dow === 6;
+}
+
+async function fetchCustomHolidays() {
+    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/app_settings/global_config`;
+    try {
+        const res = await fetch(url);
+        if (!res.ok) return {};
+        const json = await res.json();
+        const mapFields = json.fields?.customHolidays?.mapValue?.fields || {};
+        const result = {};
+        for (const [k, v] of Object.entries(mapFields)) {
+            result[k] = v.stringValue || "Libur";
+        }
+        return result;
+    } catch (e) {
+        return {};
+    }
 }
 
 async function fetchCollection(col) {
@@ -39,17 +73,29 @@ async function runReminderJob() {
     const wibHour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
     const mode = wibHour < 12 ? "MASUK" : "PULANG";
 
-    const [users, absensi, rekap, subs] = await Promise.all([
+    const [users, absensi, rekap, shifts, subs, customHolidays] = await Promise.all([
         fetchCollection("users_ppnpn"),
         fetchCollection("absensi_harian"),
         fetchCollection("pengajuan_cuti"),
-        fetchCollection("push_subscriptions")
+        fetchCollection("jadwal_shift_satpam"),
+        fetchCollection("push_subscriptions"),
+        fetchCustomHolidays()
     ]);
+
+    const isHolidayOrWeekend = isWeekendWib(today) || DEFAULT_HOLIDAYS.has(today) || Boolean(customHolidays[today]);
 
     for (const sub of subs) {
         if (!sub.subscriptionJson) continue;
         const user = users.find((u) => u.id === sub.userId && u.status === "active");
         if (!user) continue;
+
+        const isSatpam = String(user.jabatan || "").toLowerCase().includes("satpam");
+        if (isSatpam) {
+            const shiftRec = shifts.find((s) => s.userId === user.id && s.tanggal === today);
+            if (!shiftRec || shiftRec.shift === "OFF") continue;
+        } else if (isHolidayOrWeekend) {
+            continue;
+        }
 
         const onLeave = rekap.some(
             (r) =>
