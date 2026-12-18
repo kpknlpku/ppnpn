@@ -211,7 +211,7 @@
                             <h2 class="text-base sm:text-xl font-extrabold text-[#003366]">Masuk ke Portal KPKNL Pekanbaru</h2>
                         </div>
 
-                        <!-- Kartu Login Cepat Sekali Klik & Biometrik HP (Muncul otomatis jika perangkat sudah pernah login) -->
+                        <!-- Kartu Login Cepat Sekali Klik (Muncul otomatis jika perangkat sudah pernah login) -->
                         <div id="quick-login-box" class="hidden p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 to-amber-50/70 border border-sky-200 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="min-w-0">
@@ -223,16 +223,10 @@
                                     <i class="fa-solid fa-trash-can text-xs"></i>
                                 </button>
                             </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button" onclick="handleQuickOneTapLogin()" class="py-2.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] sm:text-xs shadow-sm transition flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-bolt text-amber-300"></i>
-                                    <span>Sekali Klik</span>
-                                </button>
-                                <button type="button" id="btn-biometric-login" onclick="handleBiometricQuickLogin()" class="py-2.5 px-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-extrabold text-[11px] sm:text-xs shadow-sm transition flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-fingerprint text-amber-300 text-sm"></i>
-                                    <span>Sidik Jari</span>
-                                </button>
-                            </div>
+                            <button type="button" onclick="handleQuickOneTapLogin()" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-bolt text-amber-300"></i>
+                                <span>Masuk Sekali Klik</span>
+                            </button>
                         </div>
 
                         <div>
@@ -1513,6 +1507,25 @@
                     <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-lg">
                         <i class="fa-solid fa-bell"></i>
                     </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Monitoring Belum Absen (<span id="admin-missed-count">0</span> Orang)</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Tanggal: <span id="admin-missed-date-label" class="font-bold text-slate-700">-</span></p>
+                        <p id="admin-missed-names" class="text-xs text-slate-700 mt-2 leading-relaxed">-</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeMissedAttendanceModal()" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="pt-1 flex flex-wrap items-center justify-end gap-2">
+                <button type="button" onclick="copyMissedAttendanceReminder()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-brands fa-whatsapp"></i> Salin Pengingat WA
+                </button>
+                <button type="button" onclick="closeMissedAttendanceModal()" class="px-4 py-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL POP-UP PENGAJUAN CUTI MENUNGGU PENGESAHAN ==================== -->
     <div id="modal-pending-cuti" onclick="if (event.target === this) closePendingCutiModal();" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
@@ -1765,57 +1778,6 @@
                 return;
             }
             await executeQuickLoginSuccess(saved, "Login Sekali Klik");
-        }
-
-        async function handleBiometricQuickLogin() {
-            const saved = getQuickLoginProfile();
-            if (!saved) {
-                showToast("Silakan login manual sekali terlebih dahulu untuk mengaktifkan biometrik.", "warning");
-                return;
-            }
-
-            if (!window.PublicKeyCredential || !navigator.credentials) {
-                showToast("Perangkat/browser tidak mendukung WebAuthn, melanjutkan dengan Masuk Sekali Klik...", "info");
-                await executeQuickLoginSuccess(saved, "Login Cepat");
-                return;
-            }
-
-            try {
-                const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-                if (!avail) {
-                    await executeQuickLoginSuccess(saved, "Login Cepat");
-                    return;
-                }
-
-                const challenge = new Uint8Array(32);
-                window.crypto.getRandomValues(challenge);
-                const userIdBytes = new TextEncoder().encode(String(saved.id || saved.username));
-
-                await navigator.credentials.create({
-                    publicKey: {
-                        challenge,
-                        rp: { name: "Portal PPNPN KPKNL Pekanbaru" },
-                        user: {
-                            id: userIdBytes,
-                            name: String(saved.username),
-                            displayName: String(saved.nama || saved.username)
-                        },
-                        pubKeyCredParams: [
-                            { type: "public-key", alg: -7 },
-                            { type: "public-key", alg: -257 }
-                        ],
-                        authenticatorSelection: {
-                            authenticatorAttachment: "platform",
-                            userVerification: "required"
-                        },
-                        timeout: 60000
-                    }
-                });
-
-                await executeQuickLoginSuccess(saved, "Verifikasi Biometrik");
-            } catch (err) {
-                showToast("Verifikasi Sidik Jari / Face ID dibatalkan atau gagal.", "warning");
-            }
         }
 
         function saveActiveSession(user, isAdmin, adminRole) {
