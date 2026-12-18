@@ -313,13 +313,11 @@
         <!-- TAB 1 PEGAWAI: ABSENSI GPS RADIUS 1 KM (2 KOLOM LEBAR DI DESKTOP, STACK RAPI DI HP) -->
         <div id="user-view-absensi" class="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
             <div class="xl:col-span-7 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-7 space-y-5">
-                <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
                             <i class="fa-solid fa-satellite-dish"></i> GEOFENCING GPS • KPKNL PEKANBARU
                         </span>
-                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-2">Presensi Kehadiran Harian (Radius Maks. 1.000 m)</h2>
-                        <p class="text-xs text-slate-500 mt-1">Pastikan izin lokasi (GPS) aktif pada perangkat Anda. Absensi otomatis terkunci jika jarak melebihi radius kantor.</p>
                     </div>
                     <button type="button" onclick="cekLokasiGpsSekarang(true)" class="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-2 border border-slate-300 transition">
                         <i class="fa-solid fa-crosshairs text-indigo-600"></i>
@@ -402,7 +400,7 @@
                 <!-- Peta Interaktif Lokasi Kantor & Posisi Pegawai -->
                 <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
                     <div class="w-full h-56 sm:h-64 relative bg-slate-900 overflow-hidden">
-                        <iframe id="absensi-gmaps-iframe" title="Peta Lokasi KPKNL Pekanbaru" class="w-full h-full border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=0.4803904,101.4534672&z=16&output=embed"></iframe>
+                        <iframe id="absensi-gmaps-iframe" title="Peta Lokasi KPKNL Pekanbaru" class="w-full h-full border-0" loading="lazy" tabindex="-1" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=0.4803904,101.4534672&z=16&output=embed"></iframe>
                         <div class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur text-white px-3 py-1.5 rounded-xl border border-white/15 text-[11px] flex items-center gap-2 shadow-lg pointer-events-none">
                             <span class="w-2.5 h-2.5 rounded-full bg-blue-400 animate-ping"></span>
                             <span id="absensi-radar-text">Titik Pusat: KPKNL Pekanbaru (Radius 1.000 m)</span>
@@ -1208,18 +1206,18 @@
                 <div>
                     <h3 class="text-base font-extrabold text-slate-900">Bersihkan Rekap Absensi GPS?</h3>
                     <p id="bersihkan-absensi-desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
-                        Seluruh data riwayat absensi GPS akan diekspor ke Excel (CSV), disiapkan ke email <b>anggiianggara00@gmail.com</b>, lalu dihapus dari aplikasi dan Cloud database.
+                        Seluruh data riwayat absensi GPS akan diekspor otomatis ke file Excel terlebih dahulu sebagai arsip, lalu dibersihkan permanen dari aplikasi dan Cloud database.
                     </p>
                 </div>
             </div>
             <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-start gap-2">
                 <i class="fa-solid fa-file-excel text-emerald-600 text-sm mt-0.5 shrink-0"></i>
-                <span>Otomatis mengunduh file <b>Excel (.csv)</b> dan membuka email ke <b>anggiianggara00@gmail.com</b> sebelum data dibersihkan.</span>
+                <span>File backup <b>Excel (.xlsx / .csv)</b> akan otomatis terunduh ke perangkat Anda sebelum data dibersihkan.</span>
             </div>
             <div class="pt-2 flex justify-end gap-2">
                 <button type="button" onclick="closeBersihkanAbsensiModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
                 <button type="button" id="btn-confirm-bersihkan-absensi" onclick="eksekusiBersihkanAbsensi()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow">
-                    <i class="fa-solid fa-file-export"></i> Export, Kirim Email & Bersihkan
+                    <i class="fa-solid fa-broom"></i> Export & Bersihkan Rekap
                 </button>
             </div>
         </div>
@@ -1699,6 +1697,7 @@
             hitungDurasiDinasLuar();
             switchUserTab("absensi");
             refreshActiveViews();
+            window.scrollTo({ top: 0, behavior: "instant" });
             showToast(`Berhasil masuk sebagai ${found.nama}`, "success");
         }
 
@@ -1813,6 +1812,7 @@
             if (tab === "absensi") {
                 cekLokasiGpsSekarang(false);
                 renderAbsensiMap();
+                window.scrollTo({ top: 0, behavior: "instant" });
             }
         }
 
@@ -2663,7 +2663,9 @@
                                 </td>
                                 <td class="py-3 px-3 text-sky-950 font-medium">${a.catatan || "-"}</td>
                                 <td class="py-3 px-3 text-right">
-                                    <span class="text-[11px] font-bold text-sky-700">Otomatis</span>
+                                    <button type="button" onclick="hapusPengajuanCuti('${a.cutiId}')" title="Hapus catatan Dinas Luar ini" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-trash"></i> Hapus
+                                    </button>
                                 </td>
                             </tr>
                         `;
@@ -2727,17 +2729,24 @@
                 const matchSearch = (a.nama || "").toLowerCase().includes(search);
                 return matchDate && matchSearch;
             });
+            const targetDinasLuar = appState.rekapList.filter(r => {
+                if (r.jenisCuti !== "Dinas Luar") return false;
+                const matchDate = !dateFilter || (r.tglMulai <= dateFilter && r.tglSelesai >= dateFilter);
+                const matchSearch = (r.nama || "").toLowerCase().includes(search);
+                return matchDate && matchSearch;
+            });
 
-            if (targetList.length === 0) {
-                showToast("Tidak ada data absensi yang perlu dibersihkan.", "warning");
+            const totalTarget = targetList.length + targetDinasLuar.length;
+            if (totalTarget === 0) {
+                showToast("Tidak ada data absensi maupun catatan Dinas Luar yang perlu dibersihkan.", "warning");
                 return;
             }
 
             const descEl = document.getElementById("bersihkan-absensi-desc");
             if (descEl) {
                 descEl.innerHTML = (dateFilter || search)
-                    ? `Sebanyak <b>${targetList.length} data absensi</b> yang sesuai filter akan diekspor ke Excel (CSV), dikirim ke <b>anggiianggara00@gmail.com</b>, lalu dihapus permanen dari Cloud.`
-                    : `Seluruh <b>${targetList.length} data riwayat absensi GPS</b> akan diekspor ke Excel (CSV), dikirim ke <b>anggiianggara00@gmail.com</b>, lalu dihapus permanen dari aplikasi dan Cloud database.`;
+                    ? `Sebanyak <b>${totalTarget} data absensi / Dinas Luar</b> yang sesuai filter akan diekspor otomatis ke file Excel sebagai arsip, lalu dibersihkan permanen dari Cloud.`
+                    : `Seluruh <b>${totalTarget} data riwayat absensi GPS & Dinas Luar</b> akan diekspor otomatis ke file Excel sebagai arsip, lalu dibersihkan permanen dari aplikasi dan Cloud database.`;
             }
             document.getElementById("modal-bersihkan-absensi").classList.remove("hidden");
         }
@@ -2754,6 +2763,12 @@
                 const matchSearch = (a.nama || "").toLowerCase().includes(search);
                 return matchDate && matchSearch;
             });
+            const targetDinasLuar = appState.rekapList.filter(r => {
+                if (r.jenisCuti !== "Dinas Luar") return false;
+                const matchDate = !dateFilter || (r.tglMulai <= dateFilter && r.tglSelesai >= dateFilter);
+                const matchSearch = (r.nama || "").toLowerCase().includes(search);
+                return matchDate && matchSearch;
+            });
 
             const btn = document.getElementById("btn-confirm-bersihkan-absensi");
             if (btn) {
@@ -2762,12 +2777,18 @@
             }
 
             try {
-                // 1. Export otomatis ke file Excel (.csv) sebelum data dihapus
+                // 1. Export otomatis ke file Excel (.xlsx / .csv) sebagai arsip sebelum data dibersihkan
                 const todayStr = getTodayISODate();
-                const fileName = `Rekap_Absensi_GPS_KPKNL_Pekanbaru_${todayStr}.csv`;
-                const csvRows = [["No", "Tanggal", "Nama Pegawai", "Jam Masuk", "Jarak Masuk (m)", "Jam Pulang", "Jarak Pulang (m)", "Catatan"]];
-                targetList.forEach((a, idx) => {
-                    csvRows.push([
+                const exportRows = [["No", "Tanggal", "Nama Pegawai", "Jam Masuk / Status", "Jarak Masuk (m)", "Jam Pulang / Status", "Jarak Pulang (m)", "Catatan"]];
+                const mergedExport = getMergedAbsensiWithCuti().filter(a => {
+                    if (a.isCutiVirtual && !a.isDinasLuar) return false;
+                    if (a.isOffShiftVirtual) return false;
+                    const matchDate = !dateFilter || a.tanggal === dateFilter;
+                    const matchSearch = (a.nama || "").toLowerCase().includes(search);
+                    return matchDate && matchSearch;
+                });
+                mergedExport.forEach((a, idx) => {
+                    exportRows.push([
                         idx + 1,
                         a.tanggal,
                         a.nama,
@@ -2778,47 +2799,38 @@
                         a.catatan || "-"
                     ]);
                 });
-                downloadCSVFile(fileName, csvRows);
 
-                // 2. Siapkan & buka pengiriman email ke anggiianggara00@gmail.com
-                const emailTujuan = "anggiianggara00@gmail.com";
-                const subject = `Backup Rekap Absensi GPS PPNPN KPKNL Pekanbaru (${todayStr})`;
-                const ringkasanBaris = targetList.slice(0, 35).map((a, idx) =>
-                    `${idx + 1}. ${a.tanggal} | ${a.nama} | Masuk: ${a.jamMasuk || "-"} (${a.jarakMasuk ?? "-"} m) | Pulang: ${a.jamPulang || "-"} (${a.jarakPulang ?? "-"} m)${a.catatan ? " | Ket: " + a.catatan : ""}`
-                ).join("\n");
-                const infoTambahan = targetList.length > 35 ? `\n... dan ${targetList.length - 35} data lainnya (lengkap pada file Excel terunduh).` : "";
-                const bodyText =
-`Yth. Admin / Perekap KPKNL Pekanbaru,
+                if (typeof XLSX !== "undefined") {
+                    const ws = XLSX.utils.aoa_to_sheet(exportRows);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Rekap_Absensi_GPS");
+                    XLSX.writeFile(wb, `Backup_Rekap_Absensi_GPS_KPKNL_Pekanbaru_${todayStr}.xlsx`);
+                } else {
+                    downloadCSVFile(`Backup_Rekap_Absensi_GPS_KPKNL_Pekanbaru_${todayStr}.csv`, exportRows);
+                }
 
-Berikut adalah arsip rekapitulasi absensi GPS PPNPN KPKNL Pekanbaru sebelum dilakukan pembersihan data pada tanggal ${todayStr} (Total: ${targetList.length} data).
-
-File Excel (${fileName}) telah otomatis diunduh ke perangkat Anda—silakan lampirkan file tersebut pada email ini apabila diperlukan.
-
-Ringkasan Data Absensi:
-${ringkasanBaris}${infoTambahan}
-
-Salam,
-Sistem Portal PPNPN KPKNL Pekanbaru`;
-
-                const mailtoUrl = `mailto:${emailTujuan}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
-                window.open(mailtoUrl, "_blank");
-
-                // 3. Hapus data dari Cloud Firestore dan state lokal
-                await Promise.all(targetList.map(item => CloudBridge.deleteDoc("absensi_harian", item.id)));
-                const deletedIds = new Set(targetList.map(item => item.id));
-                appState.absensiList = appState.absensiList.filter(a => !deletedIds.has(a.id));
+                // 2. Hapus data absensi & bekas inputan Dinas Luar dari Cloud Firestore dan state lokal
+                await Promise.all([
+                    ...targetList.map(item => CloudBridge.deleteDoc("absensi_harian", item.id)),
+                    ...targetDinasLuar.map(item => CloudBridge.deleteDoc("pengajuan_cuti", item.id))
+                ]);
+                const deletedAbsIds = new Set(targetList.map(item => item.id));
+                const deletedDlIds = new Set(targetDinasLuar.map(item => item.id));
+                appState.absensiList = appState.absensiList.filter(a => !deletedAbsIds.has(a.id));
+                appState.rekapList = appState.rekapList.filter(r => !deletedDlIds.has(r.id));
                 saveLocalBackup();
                 renderAdminAbsensiTable();
                 renderUserAbsensiTable();
+                renderUserDinasLuarTable();
                 updateAbsensiTodayUI();
                 closeBersihkanAbsensiModal();
-                showToast(`${targetList.length} data diekspor ke Excel, dikirim ke ${emailTujuan}, dan dibersihkan!`, "success");
+                showToast(`Data absensi & bekas inputan Dinas Luar berhasil diekspor dan dibersihkan!`, "success");
             } catch (err) {
                 showToast("Terjadi kendala saat memproses pembersihan data.", "error");
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = `<i class="fa-solid fa-file-export"></i> Export, Kirim Email & Bersihkan`;
+                    btn.innerHTML = `<i class="fa-solid fa-broom"></i> Export & Bersihkan Rekap`;
                 }
             }
         }
