@@ -1,4 +1,4 @@
-const CACHE_NAME = "ecuti-ppnpn-kpknl-pku-v2";
+const CACHE_NAME = "absensi-ppnpn-kpknl-pku-v3";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
