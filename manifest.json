@@ -1,22 +1,22 @@
 {
-"name": "Portal PPNPN KPKNL Pekanbaru — E-Cuti & Presensi GPS",
-"short_name": "E-Cuti PPNPN",
-"description": "Sistem layanan digital pengajuan cuti elektronik, pencatatan dinas luar, dan presensi GPS PPNPN KPKNL Pekanbaru.",
+"name": "Absensi PPNPN KPKNL Pekanbaru",
+"short_name": "Absensi PPNPN",
+"description": "Sistem layanan digital presensi GPS, pencatatan dinas luar, dan pengajuan cuti PPNPN KPKNL Pekanbaru.",
 "start_url": "./index.html",
 "scope": "./",
 "display": "standalone",
 "orientation": "portrait-primary",
-"background_color": "#003366",
+"background_color": "#FFFFFF",
 "theme_color": "#003366",
 "icons": [
 {
 "src": "./icon.svg",
 "sizes": "any",
 "type": "image/svg+xml",
-"purpose": "any"
+"purpose": "any maskable"
 },
 {
-"src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M 136 226 L 204 205 L 204 282 C 204 294 191 300 181 293 L 146 266 C 138 259 136 247 136 226 Z' fill='%23B87D0E'/%3E%3Cpath d='M 136 146 C 136 126 146 112 164 100 L 238 56 C 254 46 274 58 274 77 L 274 134 C 274 150 265 163 250 171 L 176 211 C 154 223 136 234 136 252 L 136 146 Z' fill='%23F6B91E'/%3E%3Cpath d='M 376 146 L 308 167 L 308 90 C 308 78 321 72 331 79 L 366 106 C 374 113 376 125 376 146 Z' fill='%23055A2B'/%3E%3Cpath d='M 376 226 C 376 246 366 260 348 272 L 274 316 C 258 326 238 314 238 295 L 238 238 C 238 222 247 209 262 201 L 336 161 C 358 149 376 138 376 120 L 376 226 Z' fill='%230B8242'/%3E%3Ctext x='256' y='428' text-anchor='middle' fill='%230B8242' font-size='118' font-weight='800' letter-spacing='-3' font-family='Arial, Helvetica, sans-serif'%3Edjkn%3C/text%3E%3C/svg%3E",
+"src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23FFFFFF'/%3E%3Cg transform='translate(256,250) scale(0.64) translate(-256,-242)'%3E%3Cpath d='M 136 226 L 204 205 L 204 282 C 204 294 191 300 181 293 L 146 266 C 138 259 136 247 136 226 Z' fill='%23B87D0E'/%3E%3Cpath d='M 136 146 C 136 126 146 112 164 100 L 238 56 C 254 46 274 58 274 77 L 274 134 C 274 150 265 163 250 171 L 176 211 C 154 223 136 234 136 252 L 136 146 Z' fill='%23F6B91E'/%3E%3Cpath d='M 376 146 L 308 167 L 308 90 C 308 78 321 72 331 79 L 366 106 C 374 113 376 125 376 146 Z' fill='%23055A2B'/%3E%3Cpath d='M 376 226 C 376 246 366 260 348 272 L 274 316 C 258 326 238 314 238 295 L 238 238 C 238 222 247 209 262 201 L 336 161 C 358 149 376 138 376 120 L 376 226 Z' fill='%230B8242'/%3E%3Ctext x='256' y='428' text-anchor='middle' fill='%230B8242' font-size='118' font-weight='800' letter-spacing='-3' font-family='Arial, Helvetica, sans-serif'%3Edjkn%3C/text%3E%3C/g%3E%3C/svg%3E",
 "sizes": "512x512",
 "type": "image/svg+xml",
 "purpose": "any maskable"
