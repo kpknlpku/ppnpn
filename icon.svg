@@ -10,14 +10,20 @@
     </linearGradient>
   </defs>
 
-  <!-- Pita Kiri (Kuning Emas DJKN) -->
-  <path d="M 136 226 L 204 205 L 204 282 C 204 294 191 300 181 293 L 146 266 C 138 259 136 247 136 226 Z" fill="url(#goldFold)"/>
-  <path d="M 136 146 C 136 126 146 112 164 100 L 238 56 C 254 46 274 58 274 77 L 274 134 C 274 150 265 163 250 171 L 176 211 C 154 223 136 234 136 252 L 136 146 Z" fill="#F6B91E"/>
+  <!-- Latar Putih Bersih agar Ikon Maskable Android/iOS Terlihat Rapi & Tidak Gelap -->
+  <rect width="512" height="512" fill="#FFFFFF"/>
 
-  <!-- Pita Kanan (Hijau DJKN) -->
-  <path d="M 376 146 L 308 167 L 308 90 C 308 78 321 72 331 79 L 366 106 C 374 113 376 125 376 146 Z" fill="url(#greenFold)"/>
-  <path d="M 376 226 C 376 246 366 260 348 272 L 274 316 C 258 326 238 314 238 295 L 238 238 C 238 222 247 209 262 201 L 336 161 C 358 149 376 138 376 120 L 376 226 Z" fill="#0B8242"/>
+  <!-- Grup Logo DJKN Diperkecil ke Zona Aman (Safe Zone ~64%) agar Tidak Terpotong Lingkaran Ikon HP -->
+  <g transform="translate(256, 250) scale(0.64) translate(-256, -242)">
+    <!-- Pita Kiri (Kuning Emas DJKN) -->
+    <path d="M 136 226 L 204 205 L 204 282 C 204 294 191 300 181 293 L 146 266 C 138 259 136 247 136 226 Z" fill="url(#goldFold)"/>
+    <path d="M 136 146 C 136 126 146 112 164 100 L 238 56 C 254 46 274 58 274 77 L 274 134 C 274 150 265 163 250 171 L 176 211 C 154 223 136 234 136 252 L 136 146 Z" fill="#F6B91E"/>
 
-  <!-- Teks "djkn" Khas Direktorat Jenderal Kekayaan Negara -->
-  <text x="256" y="428" text-anchor="middle" fill="#0B8242" font-size="118" font-weight="800" letter-spacing="-3" font-family="Arial, Helvetica, sans-serif">djkn</text>
+    <!-- Pita Kanan (Hijau DJKN) -->
+    <path d="M 376 146 L 308 167 L 308 90 C 308 78 321 72 331 79 L 366 106 C 374 113 376 125 376 146 Z" fill="url(#greenFold)"/>
+    <path d="M 376 226 C 376 246 366 260 348 272 L 274 316 C 258 326 238 314 238 295 L 238 238 C 238 222 247 209 262 201 L 336 161 C 358 149 376 138 376 120 L 376 226 Z" fill="#0B8242"/>
+
+    <!-- Teks "djkn" Khas Direktorat Jenderal Kekayaan Negara -->
+    <text x="256" y="428" text-anchor="middle" fill="#0B8242" font-size="118" font-weight="800" letter-spacing="-3" font-family="Arial, Helvetica, sans-serif">djkn</text>
+  </g>
 </svg>
