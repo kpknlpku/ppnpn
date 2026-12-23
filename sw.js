@@ -1,4 +1,4 @@
-const CACHE_NAME = "absensi-ppnpn-kpknl-pku-v5";
+const CACHE_NAME = "absensi-ppnpn-kpknl-pku-v6";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -103,7 +103,7 @@ function getWibNowParts() {
   };
 }
 
-// Tampilkan notifikasi langsung ke bilah notifikasi (status bar & lockscreen HP)
+// Tampilkan notifikasi langsung ke bilah notifikasi (status bar & lockscreen HP) tanpa tombol tambahan
 async function displayAndroidIosStatusBarNotification(title, body, tagKey) {
   if (!self.registration || typeof self.registration.showNotification !== "function") return;
   return self.registration.showNotification(title, {
@@ -114,10 +114,7 @@ async function displayAndroidIosStatusBarNotification(title, body, tagKey) {
     renotify: true,
     requireInteraction: true,
     silent: false,
-    vibrate: [500, 200, 500, 200, 800],
-    actions: [
-      { action: "open_absensi", title: "Buka Presensi GPS" }
-    ]
+    vibrate: [500, 200, 500, 200, 800]
   });
 }
 
