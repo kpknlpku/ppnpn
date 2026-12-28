@@ -2669,11 +2669,41 @@
                 const reg = await navigator.serviceWorker.ready;
                 if (!reg || !reg.pushManager) return false;
 
+                const desiredKeyBytes = urlBase64ToUint8Array(vapidKey);
+                const vapidCacheKey = `ecuti_push_vapid_${appState.currentUser.id}`;
+                let lastVapid = "";
+                try { lastVapid = localStorage.getItem(vapidCacheKey) || ""; } catch (e) {}
+
                 let sub = await reg.pushManager.getSubscription();
+                if (sub) {
+                    let keyMismatch = Boolean(lastVapid && lastVapid !== vapidKey);
+                    try {
+                        const existingBuf = sub.options && sub.options.applicationServerKey;
+                        if (existingBuf) {
+                            const existingBytes = new Uint8Array(existingBuf);
+                            if (existingBytes.length !== desiredKeyBytes.length) {
+                                keyMismatch = true;
+                            } else {
+                                for (let i = 0; i < existingBytes.length; i++) {
+                                    if (existingBytes[i] !== desiredKeyBytes[i]) {
+                                        keyMismatch = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e) {}
+
+                    if (keyMismatch) {
+                        try { await sub.unsubscribe(); } catch (e) {}
+                        sub = null;
+                    }
+                }
+
                 if (!sub) {
                     sub = await reg.pushManager.subscribe({
                         userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(vapidKey)
+                        applicationServerKey: desiredKeyBytes
                     });
                 }
                 if (!sub) return false;
@@ -2683,7 +2713,7 @@
                 let lastSynced = "";
                 try { lastSynced = localStorage.getItem(cacheKey) || ""; } catch (e) {}
 
-                if (!forceSync && lastSynced === subJson) {
+                if (!forceSync && lastSynced === subJson && lastVapid === vapidKey) {
                     return true;
                 }
 
@@ -2697,7 +2727,10 @@
                     updatedAt: new Date().toISOString()
                 });
                 if (saved) {
-                    try { localStorage.setItem(cacheKey, subJson); } catch (e) {}
+                    try {
+                        localStorage.setItem(cacheKey, subJson);
+                        localStorage.setItem(vapidCacheKey, vapidKey);
+                    } catch (e) {}
                 }
                 return saved;
             } catch (err) {

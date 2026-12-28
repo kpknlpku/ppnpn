@@ -141,6 +141,27 @@ async function runReminderJob() {
         process.exit(1);
     }
 
+    // Verifikasi kecocokan pasangan kunci VAPID Public & Private secara matematis
+    try {
+        const crypto = require("crypto");
+        const privBytes = Buffer.from(VAPID_PRIVATE_KEY, "base64url");
+        const pubBytes = Buffer.from(VAPID_PUBLIC_KEY, "base64url");
+        if (privBytes.length === 32 && pubBytes.length === 65) {
+            const jwkPriv = {
+                kty: "EC",
+                crv: "P-256",
+                d: VAPID_PRIVATE_KEY,
+                x: pubBytes.subarray(1, 33).toString("base64url"),
+                y: pubBytes.subarray(33, 65).toString("base64url")
+            };
+            // Jika x,y tidak cocok dengan d, Node crypto.createPrivateKey akan melempar error
+            crypto.createPrivateKey({ key: jwkPriv, format: "jwk" });
+        }
+    } catch (keyErr) {
+        console.error("ERROR VAPID KEY TIDAK COCOK: VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY di GitHub Secrets bukan pasangan yang sama! Periksa huruf 'I' (kapital) vs 'l' (kecil).");
+        process.exit(1);
+    }
+
     webpush.setVapidDetails(
         "mailto:kpknlpekanbaru@kemenkeu.go.id",
         VAPID_PUBLIC_KEY,
@@ -306,9 +327,10 @@ async function sendPushPayload(sub, nama, title, body, tag, idToken) {
         console.log(`Terkirim ke ${nama}: ${title}`);
         return true;
     } catch (err) {
-        console.error(`Gagal kirim ke ${nama} (status ${err.statusCode || "-"}):`, err.message);
-        if (err.statusCode === 404 || err.statusCode === 410) {
-            console.log(`Menghapus token push kedaluwarsa untuk ${nama} (${sub.id})...`);
+        const detail = err.body ? ` | Detail: ${String(err.body).trim()}` : "";
+        console.error(`Gagal kirim ke ${nama} (status ${err.statusCode || "-"}): ${err.message}${detail}`);
+        if (err.statusCode === 403 || err.statusCode === 404 || err.statusCode === 410) {
+            console.log(`Menghapus token push lama/tidak cocok untuk ${nama} (${sub.id})...`);
             await deleteExpiredSubscription(sub.id, idToken);
         }
         return false;
