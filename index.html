@@ -578,6 +578,23 @@
             </div>
         </div>
 
+        <!-- BANNER AKTIFKAN IZIN NOTIFIKASI HP (MUNCUL JIKA BELUM DIIZINKAN) -->
+        <div id="notif-permission-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-300 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm no-print">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                    <i class="fa-solid fa-bell-ring text-sm fa-solid fa-bell"></i>
+                </div>
+                <div class="text-xs text-amber-950">
+                    <p class="font-extrabold text-amber-900">Aktifkan Notifikasi Pengingat di HP Anda</p>
+                    <p class="mt-0.5 leading-relaxed text-amber-800">Agar HP berbunyi &amp; menampilkan pemberitahuan saat jam absen masuk/pulang maupun saat cuti disahkan.</p>
+                </div>
+            </div>
+            <button type="button" onclick="handleTestMobileNotificationClick()" class="px-4 py-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-extrabold shadow shrink-0 flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-bell text-amber-300"></i>
+                <span>Izinkan Notifikasi</span>
+            </button>
+        </div>
+
         <!-- SPANDUK PEMBERITAHUAN JIKA BELUM ABSEN -->
         <div id="absensi-reminder-banner" class="hidden rounded-2xl bg-rose-50 border border-rose-300 p-4 flex items-start gap-3 shadow-sm no-print">
             <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
@@ -2522,6 +2539,12 @@
 
         // ==================== NOTIFIKASI HP & SUARA PENGINGAT ====================
         function updateMobileNotifButtonStatus() {
+            const permBanner = document.getElementById("notif-permission-banner");
+            if (permBanner) {
+                const showPrompt = ("Notification" in window) && Notification.permission === "default";
+                permBanner.classList.toggle("hidden", !showPrompt);
+            }
+
             const targets = [
                 { btn: document.getElementById("btn-test-notif-hp"), lbl: document.getElementById("btn-test-notif-hp-label"), isAdminBtn: false },
                 { btn: document.getElementById("btn-admin-notif-hp"), lbl: document.getElementById("btn-admin-notif-hp-label"), isAdminBtn: true }
@@ -5740,6 +5763,8 @@
         }
 
         // ==================== JAM REAL-TIME SERVER WIB, BANNER CUTI HARI INI & INISIALISASI ====================
+        let lastMissedAttendanceCheckMs = 0;
+
         function updateLiveClockAndBanners() {
             const p = ServerClock.wibParts();
             const hh = String(p.hours).padStart(2, "0");
@@ -5767,7 +5792,8 @@
                 if (stat) stat.textContent = String(activeLeavesToday.length);
                 if (lbl) lbl.textContent = formatTanggalIndonesia(todayIso);
                 if (banner) banner.classList.toggle("hidden", activeLeavesToday.length === 0);
-            } else if (appState.currentUser && p.seconds % 30 === 0) {
+            } else if (appState.currentUser && (Date.now() - lastMissedAttendanceCheckMs >= 25000)) {
+                lastMissedAttendanceCheckMs = Date.now();
                 checkAndNotifyMissedAttendance(false);
             }
         }
@@ -5804,16 +5830,16 @@
             setInterval(updateLiveClockAndBanners, 1000);
 
             restoreActiveSession();
-            await ServerClock.syncNow();
-            updateLiveClockAndBanners();
-            await syncFromCloud(true);
-
-            // Sinkronisasi latar belakang otomatis setiap 15 detik untuk notifikasi real-time
+            // Sinkronisasi latar belakang otomatis setiap 15 detik (atau 30 detik saat diminimalkan)
+            let lastBgSyncMs = Date.now();
             setInterval(() => {
-                if (appState.currentUser && document.visibilityState === "visible") {
+                if (!appState.currentUser) return;
+                const minInterval = document.visibilityState === "visible" ? 15000 : 30000;
+                if (Date.now() - lastBgSyncMs >= minInterval) {
+                    lastBgSyncMs = Date.now();
                     syncFromCloud(true);
                 }
-            }, 15000);
+            }, 5000);
 
             document.addEventListener("visibilitychange", () => {
                 if (document.visibilityState === "visible" && appState.currentUser) {
