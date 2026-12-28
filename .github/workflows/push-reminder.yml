@@ -1,10 +1,10 @@
 name: Pengingat Presensi Otomatis KPKNL Pekanbaru
 
 on:
-schedule:
-    # Pukul 08:00 WIB (01:00 UTC) setiap hari (non-Satpam otomatis dilewati skrip saat libur)
-    - cron: '0 1 * * *'
-    # Pukul 17:30 WIB (10:30 UTC) setiap hari
+  schedule:
+    # Pukul 07:35 WIB (00:35 UTC) setiap hari agar tiba sebelum jam masuk 08:00 WIB (memperhitungkan antrean cron GitHub)
+    - cron: '35 0 * * *'
+    # Pukul 17:30 WIB (10:30 UTC) setiap hari (Absen Pulang Reguler/Shift Pagi & Absen Masuk Shift Malam)
     - cron: '30 10 * * *'
   workflow_dispatch:
 
