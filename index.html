@@ -179,14 +179,23 @@
             }
             body.printing-absensi-report .absensi-user-sheet {
                 width: 100% !important;
-                padding: 2mm 0 !important;
+                padding: 0 !important;
                 box-shadow: none !important;
                 border: none !important;
                 border-radius: 0 !important;
-                page-break-inside: avoid;
-                break-inside: avoid;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
+            }
+            body.printing-absensi-report .absensi-user-sheet.fit-single-page {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            body.printing-absensi-report .absensi-user-sheet thead {
+                display: table-header-group;
+            }
+            body.printing-absensi-report .absensi-user-sheet tr {
+                page-break-inside: avoid;
+                break-inside: avoid;
             }
             body.printing-absensi-report .absensi-user-sheet + .absensi-user-sheet {
                 page-break-before: always;
@@ -1811,7 +1820,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
                     <select id="pdf-absensi-user-select" onchange="renderLaporanAbsensiPdfContent()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 text-white border border-slate-600 text-[11px] sm:text-xs font-semibold outline-none max-w-[165px] sm:max-w-[280px]">
-                        <option value="ALL">Semua Pegawai (Gabungan + Rincian)</option>
+                        <option value="ALL">Semua Pegawai (Hal. 1 Rekap + Rincian)</option>
                     </select>
                     <button type="button" onclick="printLaporanAbsensiPdf()" class="px-3 sm:px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer">
                         <i class="fa-solid fa-print"></i> <span>Simpan PDF</span>
@@ -4649,7 +4658,7 @@
             const select = document.getElementById("pdf-absensi-user-select");
             if (select) {
                 const staff = getActiveEmployeesForMonitoring();
-                select.innerHTML = `<option value="ALL">Semua Pegawai (Lembar per Pegawai)</option>` +
+                select.innerHTML = `<option value="ALL">Semua Pegawai (Hal. 1 Rekap + Rincian)</option>` +
                     staff.map(u => `<option value="${u.id}">${u.nama} (${u.jabatan})</option>`).join("");
             }
             document.getElementById("modal-laporan-absensi")?.classList.remove("hidden");
@@ -4662,6 +4671,165 @@
             document.getElementById("modal-laporan-absensi")?.classList.add("hidden");
         }
 
+        function buildPdfKopHeaderHtml(settings, badgeLabel, periodeText) {
+            const logoHtml = (settings.kopLogo && settings.kopLogo.trim())
+                ? `<div class="w-12 h-12 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+                        <img src="${settings.kopLogo.trim()}" alt="Logo Instansi" class="w-full h-full object-contain">
+                   </div>`
+                : `<div class="w-12 h-12 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0 shadow-sm border border-amber-400/50">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-8 h-8">
+                            <path d="M 136 226 L 204 205 L 204 282 C 204 294 191 300 181 293 L 146 266 C 138 259 136 247 136 226 Z" fill="#B87D0E"/>
+                            <path d="M 136 146 C 136 126 146 112 164 100 L 238 56 C 254 46 274 58 274 77 L 274 134 C 274 150 265 163 250 171 L 176 211 C 154 223 136 234 136 252 L 136 146 Z" fill="#F6B91E"/>
+                            <path d="M 376 146 L 308 167 L 308 90 C 308 78 321 72 331 79 L 366 106 C 374 113 376 125 376 146 Z" fill="#055A2B"/>
+                            <path d="M 376 226 C 376 246 366 260 348 272 L 274 316 C 258 326 238 314 238 295 L 238 238 C 238 222 247 209 262 201 L 336 161 C 358 149 376 138 376 120 L 376 226 Z" fill="#0B8242"/>
+                            <text x="256" y="428" text-anchor="middle" fill="#FFFFFF" font-size="118" font-weight="800" letter-spacing="-3" font-family="Arial, Helvetica, sans-serif">djkn</text>
+                        </svg>
+                   </div>`;
+
+            return `
+                <div class="rounded-xl overflow-hidden border border-slate-300 shadow-sm">
+                    <div class="bg-[#003366] text-white px-4 py-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${logoHtml}
+                            <div class="min-w-0">
+                                <p class="text-[8.5px] font-bold uppercase tracking-wider text-amber-300 truncate">${settings.kop1 || "KEMENTERIAN KEUANGAN REPUBLIK INDONESIA"}</p>
+                                <p class="text-[11.5px] font-extrabold uppercase tracking-tight text-white leading-tight truncate">${settings.kop2 || "KANTOR PELAYANAN KEKAYAAN NEGARA DAN LELANG PEKANBARU"}</p>
+                                <p class="text-[8.5px] text-sky-200 truncate mt-0.5">${settings.kopAlamat || "JALAN JENDERAL SUDIRMAN NOMOR 24, SIMPANG TIGA, PEKANBARU 28284"}</p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0 space-y-1">
+                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8.5px] font-extrabold uppercase tracking-wider">
+                                ${badgeLabel}
+                            </span>
+                            ${periodeText ? `<p class="text-[8.5px] text-sky-100 font-semibold">${periodeText}</p>` : ""}
+                        </div>
+                    </div>
+                    <div class="h-1 w-full bg-gradient-to-r from-amber-600 via-amber-400 to-amber-600"></div>
+                </div>
+            `;
+        }
+
+        function buildPdfSignatureBlockHtml(settings, todayIso, leftNoteHtml = "") {
+            return `
+                <div class="pt-1.5 flex items-center justify-between gap-4 text-[9px] text-slate-500">
+                    <div class="leading-relaxed">
+                        ${leftNoteHtml || `
+                            <p><span class="font-bold text-slate-600">Keterangan Status:</span> <span class="text-emerald-700 font-bold">Hadir GPS</span> = Tercatat presensi lokasi &bull; <span class="text-sky-700 font-bold">Cuti/DL</span> = Izin/Dinas Luar sah &bull; <span class="text-slate-700 font-bold">OFF</span> = Libur jadwal shift</p>
+                        `}
+                    </div>
+                    <div class="text-right shrink-0 text-slate-500">
+                        <span>Dicetak: <b class="text-slate-700">${formatTanggalIndonesia(todayIso)}</b></span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function evaluateEmployeeAttendanceDates(u, dateDates) {
+            const rows = [];
+            let totalHadir = 0;
+            let totalCuti = 0;
+            let totalOff = 0;
+            let totalLibur = 0;
+            let totalBelumAbsen = 0;
+
+            dateDates.forEach((iso) => {
+                const absRec = appState.absensiList.find(a => a.userId === u.id && a.tanggal === iso);
+                const leaveRec = getActiveLeaveOrDinasLuar(u.id, iso);
+                const shiftCode = isSatpamUser(u) ? getSatpamShiftForDate(u.id, iso) : null;
+                const [y, m, d] = iso.split("-").map(Number);
+                const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+                const holidayName = DEFAULT_HOLIDAYS[iso] || appState.settings.customHolidays?.[iso];
+
+                if (absRec && (absRec.jamMasuk || absRec.jamPulang)) {
+                    totalHadir++;
+                    rows.push({
+                        tanggal: iso,
+                        status: "HADIR",
+                        statusLabel: "Hadir GPS",
+                        jamMasuk: absRec.jamMasuk ? `${absRec.jamMasuk} WIB` : "-",
+                        jarakMasuk: absRec.jarakMasuk != null ? `${absRec.jarakMasuk} m` : "-",
+                        jamPulang: absRec.jamPulang ? `${absRec.jamPulang} WIB` : "-",
+                        jarakPulang: absRec.jarakPulang != null ? `${absRec.jarakPulang} m` : "-",
+                        keterangan: absRec.catatan || (shiftCode ? `Shift ${shiftCode}` : "-")
+                    });
+                } else if (leaveRec) {
+                    totalCuti++;
+                    rows.push({
+                        tanggal: iso,
+                        status: "CUTI",
+                        statusLabel: leaveRec.jenisCuti || "Cuti / DL",
+                        jamMasuk: "-",
+                        jarakMasuk: "-",
+                        jamPulang: "-",
+                        jarakPulang: "-",
+                        keterangan: leaveRec.alasan || leaveRec.jenisCuti || "-"
+                    });
+                } else if (shiftCode === "OFF") {
+                    totalOff++;
+                    rows.push({
+                        tanggal: iso,
+                        status: "OFF",
+                        statusLabel: "Libur Shift (OFF)",
+                        jamMasuk: "-",
+                        jarakMasuk: "-",
+                        jamPulang: "-",
+                        jarakPulang: "-",
+                        keterangan: "Jadwal OFF Satpam"
+                    });
+                } else if (!isSatpamUser(u) && (dow === 0 || dow === 6 || holidayName)) {
+                    totalLibur++;
+                    rows.push({
+                        tanggal: iso,
+                        status: "LIBUR",
+                        statusLabel: "Hari Libur",
+                        jamMasuk: "-",
+                        jarakMasuk: "-",
+                        jamPulang: "-",
+                        jarakPulang: "-",
+                        keterangan: holidayName || (dow === 0 ? "Akhir Pekan (Minggu)" : "Akhir Pekan (Sabtu)")
+                    });
+                } else {
+                    totalBelumAbsen++;
+                    rows.push({
+                        tanggal: iso,
+                        status: "ALPA",
+                        statusLabel: "Belum Absen",
+                        jamMasuk: "-",
+                        jarakMasuk: "-",
+                        jamPulang: "-",
+                        jarakPulang: "-",
+                        keterangan: shiftCode ? `Jadwal Shift ${shiftCode} (Tidak Tercatat)` : "Tidak ada catatan presensi"
+                    });
+                }
+            });
+
+            return {
+                user: u,
+                rows,
+                totalHadir,
+                totalCuti,
+                totalOff,
+                totalLibur,
+                totalBelumAbsen,
+                totalHariKerja: totalHadir + totalCuti + totalBelumAbsen
+            };
+        }
+
+        function buildDateRangeArray(startIso, endIso) {
+            const dates = [];
+            const [sy, sm, sd] = startIso.split("-").map(Number);
+            const [ey, em, ed] = (endIso >= startIso ? endIso : startIso).split("-").map(Number);
+            const cur = new Date(Date.UTC(sy, sm - 1, sd));
+            const end = new Date(Date.UTC(ey, em - 1, ed));
+            let guard = 0;
+            while (cur <= end && guard < 62) {
+                guard++;
+                dates.push(`${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, "0")}-${String(cur.getUTCDate()).padStart(2, "0")}`);
+                cur.setUTCDate(cur.getUTCDate() + 1);
+            }
+            return dates;
+        }
+
         function renderLaporanAbsensiPdfContent() {
             const container = document.getElementById("absensi-report-area");
             if (!container) return;
@@ -4670,113 +4838,136 @@
             const startDate = document.getElementById("filter-absensi-date-start")?.value || today;
             const endDate = document.getElementById("filter-absensi-date-end")?.value || startDate;
             const selectedUserId = document.getElementById("pdf-absensi-user-select")?.value || "ALL";
-            const staffList = selectedUserId === "ALL"
-                ? getActiveEmployeesForMonitoring()
-                : getActiveEmployeesForMonitoring().filter(u => u.id === selectedUserId);
+            const dateDates = buildDateRangeArray(startDate, endDate);
+            const periodeText = startDate === endDate
+                ? `Tanggal: ${formatTanggalIndonesia(startDate)}`
+                : `Periode: ${formatTanggalIndonesia(startDate)} s.d. ${formatTanggalIndonesia(endDate)}`;
 
-            if (staffList.length === 0) {
-                container.innerHTML = `<div class="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">Tidak ada data pegawai untuk dicetak.</div>`;
+            const allEmployees = getActiveEmployeesForMonitoring();
+            const targetEmployees = selectedUserId === "ALL"
+                ? allEmployees
+                : allEmployees.filter(u => u.id === selectedUserId);
+
+            if (targetEmployees.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-500">Belum ada data pegawai aktif untuk dicetak.</div>`;
                 return;
             }
 
-            const s = appState.settings;
-            const dateDates = [];
-            const [sy, sm, sd] = startDate.split("-").map(Number);
-            const [ey, em, ed] = (endDate >= startDate ? endDate : startDate).split("-").map(Number);
-            const cur = new Date(Date.UTC(sy, sm - 1, sd));
-            const end = new Date(Date.UTC(ey, em - 1, ed));
-            let guard = 0;
-            while (cur <= end && guard < 45) {
-                guard++;
-                dateDates.push(`${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, "0")}-${String(cur.getUTCDate()).padStart(2, "0")}`);
-                cur.setUTCDate(cur.getUTCDate() + 1);
+            const evaluatedList = targetEmployees.map(u => evaluateEmployeeAttendanceDates(u, dateDates));
+            const sheetsHtml = [];
+
+            if (selectedUserId === "ALL") {
+                const summaryRowsHtml = evaluatedList.map((ev, idx) => `
+                    <tr class="border-b border-slate-200 text-[10px]">
+                        <td class="py-1.5 px-2 text-center font-semibold text-slate-600">${idx + 1}</td>
+                        <td class="py-1.5 px-2.5">
+                            <p class="font-bold text-slate-900">${ev.user.nama}</p>
+                            <p class="text-[9px] text-slate-500">${ev.user.jabatan}</p>
+                        </td>
+                        <td class="py-1.5 px-2 text-center font-extrabold text-emerald-700">${ev.totalHadir}</td>
+                        <td class="py-1.5 px-2 text-center font-extrabold text-sky-700">${ev.totalCuti}</td>
+                        <td class="py-1.5 px-2 text-center font-bold text-slate-600">${ev.totalOff}</td>
+                        <td class="py-1.5 px-2 text-center font-extrabold text-rose-600">${ev.totalBelumAbsen}</td>
+                    </tr>
+                `).join("");
+
+                sheetsHtml.push(`
+                    <div class="absensi-user-sheet fit-single-page bg-white p-6 sm:p-9 shadow-lg rounded-2xl space-y-3.5 border border-slate-200">
+                        ${buildPdfKopHeaderHtml(appState.settings, "REKAPITULASI PRESENSI PPNPN", periodeText)}
+                        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-[10px]">
+                            <span class="font-extrabold text-[#003366] uppercase">Ringkasan Kehadiran Seluruh Pegawai (${evaluatedList.length} Personel)</span>
+                            <span class="text-slate-500 font-semibold">${dateDates.length} Hari Kalender</span>
+                        </div>
+                        <table class="w-full text-left border-collapse border border-slate-300">
+                            <thead>
+                                <tr class="bg-[#003366] text-white text-[9.5px] uppercase">
+                                    <th class="py-2 px-2 text-center w-9">No</th>
+                                    <th class="py-2 px-2.5">Nama &amp; Jabatan</th>
+                                    <th class="py-2 px-2 text-center w-16">Hadir GPS</th>
+                                    <th class="py-2 px-2 text-center w-16">Cuti / DL</th>
+                                    <th class="py-2 px-2 text-center w-16">OFF Shift</th>
+                                    <th class="py-2 px-2 text-center w-20">Belum Absen</th>
+                                </tr>
+                            </thead>
+                            <tbody>${summaryRowsHtml}</tbody>
+                        </table>
+                        ${buildPdfSignatureBlockHtml(appState.settings, today)}
+                    </div>
+                `);
             }
 
-            container.innerHTML = staffList.map(u => {
-                let countHadir = 0;
-                let countCuti = 0;
-                let countOff = 0;
-
-                const rowsHtml = dateDates.map((iso, idx) => {
-                    const abs = appState.absensiList.find(a => a.userId === u.id && a.tanggal === iso);
-                    const leave = getActiveLeaveOrDinasLuar(u.id, iso);
-                    const shift = isSatpamUser(u) ? getSatpamShiftForDate(u.id, iso) : null;
-                    let statusTxt = "Belum Tercatat";
-                    let masukTxt = "-";
-                    let pulangTxt = "-";
-                    let ketTxt = "-";
-
-                    if (abs && (abs.jamMasuk || abs.jamPulang)) {
-                        countHadir++;
-                        statusTxt = "Hadir GPS";
-                        masukTxt = abs.jamMasuk ? `${abs.jamMasuk} WIB (${abs.jarakMasuk ?? 0}m)` : "-";
-                        pulangTxt = abs.jamPulang ? `${abs.jamPulang} WIB (${abs.jarakPulang ?? 0}m)` : "-";
-                        ketTxt = abs.catatan || "-";
-                    } else if (leave) {
-                        countCuti++;
-                        statusTxt = leave.jenisCuti;
-                        ketTxt = leave.alasan || "-";
-                    } else if (shift === "OFF") {
-                        countOff++;
-                        statusTxt = "Libur Shift (OFF)";
-                        ketTxt = "Jadwal OFF Satpam";
-                    }
-
+            evaluatedList.forEach((ev) => {
+                const detailRowsHtml = ev.rows.map((r, i) => {
+                    const badgeClass = r.status === "HADIR"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : r.status === "CUTI"
+                            ? "bg-sky-100 text-sky-800"
+                            : r.status === "OFF" || r.status === "LIBUR"
+                                ? "bg-slate-200 text-slate-700"
+                                : "bg-rose-100 text-rose-800";
                     return `
-                        <tr class="border-b border-slate-200 text-[11px]">
-                            <td class="py-1.5 px-2 text-center">${idx + 1}</td>
-                            <td class="py-1.5 px-2">${formatTanggalIndonesia(iso)}</td>
-                            <td class="py-1.5 px-2 font-semibold">${statusTxt}</td>
-                            <td class="py-1.5 px-2 text-center">${masukTxt}</td>
-                            <td class="py-1.5 px-2 text-center">${pulangTxt}</td>
-                            <td class="py-1.5 px-2">${ketTxt}</td>
+                        <tr class="border-b border-slate-200 text-[9.5px]">
+                            <td class="py-1 px-2 text-center text-slate-500">${i + 1}</td>
+                            <td class="py-1 px-2 whitespace-nowrap font-semibold text-slate-800">${formatTanggalIndonesia(r.tanggal)}</td>
+                            <td class="py-1 px-2 text-center"><span class="px-2 py-0.5 rounded font-bold text-[8.5px] ${badgeClass}">${r.statusLabel}</span></td>
+                            <td class="py-1 px-2 text-center font-semibold text-emerald-700">${r.jamMasuk}</td>
+                            <td class="py-1 px-2 text-center text-slate-600">${r.jarakMasuk}</td>
+                            <td class="py-1 px-2 text-center font-semibold text-[#003366]">${r.jamPulang}</td>
+                            <td class="py-1 px-2 text-center text-slate-600">${r.jarakPulang}</td>
+                            <td class="py-1 px-2 text-slate-600">${r.keterangan}</td>
                         </tr>
                     `;
                 }).join("");
 
-                return `
-                    <div class="absensi-user-sheet bg-white p-7 sm:p-10 rounded-2xl shadow border border-slate-200 space-y-4">
-                        <div class="border-b-2 border-slate-900 pb-3 text-center">
-                            <p class="text-xs font-extrabold uppercase">${s.kop1 || "KEMENTERIAN KEUANGAN REPUBLIK INDONESIA"}</p>
-                            <p class="text-sm font-extrabold uppercase">${s.kop2 || "KANTOR PELAYANAN KEKAYAAN NEGARA DAN LELANG PEKANBARU"}</p>
-                            <p class="text-[10px] text-slate-600">${s.kopAlamat || ""}</p>
-                        </div>
-                        <div class="flex justify-between items-start text-xs">
-                            <div>
-                                <p class="font-extrabold text-sm text-slate-900">REKAPITULASI KEHADIRAN PPNPN</p>
-                                <p class="mt-1">Nama : <b>${u.nama}</b></p>
-                                <p>Jabatan : <b>${u.jabatan}</b></p>
+                sheetsHtml.push(`
+                    <div class="absensi-user-sheet ${dateDates.length <= 31 ? "fit-single-page" : ""} bg-white p-6 sm:p-9 shadow-lg rounded-2xl space-y-3 border border-slate-200">
+                        ${buildPdfKopHeaderHtml(appState.settings, "KARTU PRESENSI PEGAWAI", periodeText)}
+                        <div class="grid grid-cols-12 gap-2.5 items-center bg-slate-50 border border-slate-200 rounded-xl p-3">
+                            <div class="col-span-6">
+                                <p class="text-[9px] font-bold uppercase text-slate-400">Nama Pegawai / Jabatan</p>
+                                <p class="text-xs font-extrabold text-slate-900">${ev.user.nama}</p>
+                                <p class="text-[10px] font-semibold text-[#003366]">${ev.user.jabatan} • KPKNL Pekanbaru</p>
                             </div>
-                            <div class="text-right">
-                                <p>Periode: <b>${formatTanggalIndonesia(startDate)} s.d. ${formatTanggalIndonesia(endDate)}</b></p>
-                                <p class="mt-1 text-[11px]">Hadir: <b>${countHadir}</b> • Cuti/DL: <b>${countCuti}</b> • OFF: <b>${countOff}</b></p>
+                            <div class="col-span-6 grid grid-cols-4 gap-1.5 text-center">
+                                <div class="bg-emerald-50 border border-emerald-200 rounded-lg py-1 px-1">
+                                    <p class="text-[8px] font-bold text-emerald-700 uppercase">Hadir</p>
+                                    <p class="text-xs font-extrabold text-emerald-900">${ev.totalHadir}</p>
+                                </div>
+                                <div class="bg-sky-50 border border-sky-200 rounded-lg py-1 px-1">
+                                    <p class="text-[8px] font-bold text-sky-700 uppercase">Cuti/DL</p>
+                                    <p class="text-xs font-extrabold text-sky-900">${ev.totalCuti}</p>
+                                </div>
+                                <div class="bg-slate-100 border border-slate-200 rounded-lg py-1 px-1">
+                                    <p class="text-[8px] font-bold text-slate-600 uppercase">OFF/Libur</p>
+                                    <p class="text-xs font-extrabold text-slate-800">${ev.totalOff + ev.totalLibur}</p>
+                                </div>
+                                <div class="bg-rose-50 border border-rose-200 rounded-lg py-1 px-1">
+                                    <p class="text-[8px] font-bold text-rose-700 uppercase whitespace-nowrap">Belum Absen</p>
+                                    <p class="text-xs font-extrabold text-rose-900">${ev.totalBelumAbsen}</p>
+                                </div>
                             </div>
                         </div>
-                        <table class="w-full border-collapse border border-slate-300 text-left">
+                        <table class="w-full text-left border-collapse border border-slate-300">
                             <thead>
-                                <tr class="bg-slate-100 border-b border-slate-300 text-[10px] uppercase font-bold">
-                                    <th class="py-2 px-2 text-center w-8">No</th>
-                                    <th class="py-2 px-2">Tanggal</th>
-                                    <th class="py-2 px-2">Status</th>
-                                    <th class="py-2 px-2 text-center">Absen Masuk</th>
-                                    <th class="py-2 px-2 text-center">Absen Pulang</th>
-                                    <th class="py-2 px-2">Keterangan</th>
+                                <tr class="bg-slate-800 text-white text-[9px] uppercase">
+                                    <th class="py-1.5 px-2 text-center w-8">No</th>
+                                    <th class="py-1.5 px-2">Tanggal</th>
+                                    <th class="py-1.5 px-2 text-center">Status</th>
+                                    <th class="py-1.5 px-2 text-center">Masuk</th>
+                                    <th class="py-1.5 px-2 text-center">Jarak</th>
+                                    <th class="py-1.5 px-2 text-center">Pulang</th>
+                                    <th class="py-1.5 px-2 text-center">Jarak</th>
+                                    <th class="py-1.5 px-2">Keterangan</th>
                                 </tr>
                             </thead>
-                            <tbody>${rowsHtml}</tbody>
+                            <tbody>${detailRowsHtml}</tbody>
                         </table>
-                        <div class="pt-4 flex justify-end text-xs">
-                            <div class="text-center w-60">
-                                <p>Pekanbaru, ${formatTanggalIndonesia(today)}</p>
-                                <p class="font-bold">${s.pejabatJabatan || "Kasubag Umum KPKNL Pekanbaru"}</p>
-                                <div class="h-14"></div>
-                                <p class="font-bold underline">${s.pejabatNama || "Kepala Subbagian Umum"}</p>
-                            </div>
-                        </div>
+                        ${buildPdfSignatureBlockHtml(appState.settings, today)}
                     </div>
-                `;
-            }).join("");
+                `);
+            });
 
+            container.innerHTML = sheetsHtml.join("");
             requestAnimationFrame(() => applyLaporanAbsensiMobileScale());
         }
 
@@ -4787,30 +4978,30 @@
                 window.removeEventListener("afterprint", cleanup);
             };
             window.addEventListener("afterprint", cleanup);
-            window.print();
+            setTimeout(() => window.print(), 100);
         }
 
-        // ==================== DASBOR ADMIN: MATRIKS JADWAL SHIFT SATPAM ====================
-        function getSatpamUsers() {
+        // ==================== DASBOR ADMIN: JADWAL SHIFT SATPAM ====================
+        function getSatpamUsersList() {
             return appState.usersList.filter(u => u.status === "active" && isSatpamUser(u));
         }
 
         function populateShiftSatpamDropdown() {
-            const sel = document.getElementById("shift-manual-user");
-            if (!sel) return;
-            const satpams = getSatpamUsers();
-            if (satpams.length === 0) {
-                sel.innerHTML = `<option value="">-- Belum ada akun Satpam aktif --</option>`;
+            const select = document.getElementById("shift-manual-user");
+            if (!select) return;
+            const satpamList = getSatpamUsersList();
+            if (satpamList.length === 0) {
+                select.innerHTML = `<option value="">-- Belum ada akun Satpam aktif --</option>`;
             } else {
-                sel.innerHTML = satpams.map(u => `<option value="${u.id}">${u.nama}</option>`).join("");
+                select.innerHTML = satpamList.map(u => `<option value="${u.id}">${u.nama}</option>`).join("");
             }
         }
 
         function syncShiftManualEndDate() {
-            const s = document.getElementById("shift-manual-tanggal");
-            const e = document.getElementById("shift-manual-tanggal-selesai");
-            if (s && e && (!e.value || e.value < s.value)) {
-                e.value = s.value;
+            const startEl = document.getElementById("shift-manual-tanggal");
+            const endEl = document.getElementById("shift-manual-tanggal-selesai");
+            if (startEl && endEl && (!endEl.value || endEl.value < startEl.value)) {
+                endEl.value = startEl.value;
             }
         }
 
@@ -4819,63 +5010,99 @@
             const tbody = document.getElementById("tabel-admin-shift-body");
             if (!thead || !tbody) return;
 
-            const monthVal = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
-            const [yearStr, monthStr] = monthVal.split("-");
-            const year = parseInt(yearStr, 10);
-            const month = parseInt(monthStr, 10);
-            const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-            const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+            populateShiftSatpamDropdown();
+            const monthInput = document.getElementById("filter-shift-month");
+            const monthStr = (monthInput && monthInput.value) ? monthInput.value : getTodayISODate().slice(0, 7);
+            if (monthInput && !monthInput.value) monthInput.value = monthStr;
 
-            let headCols = `<th class="py-2.5 px-3 sticky left-0 bg-slate-100 z-10 min-w-[160px] border-r border-slate-200">Personel Satpam</th>`;
+            const [yearNum, monthNum] = monthStr.split("-").map(Number);
+            const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+            const satpamList = getSatpamUsersList();
+
+            let headCols = `<th class="py-2.5 px-3 sticky left-0 z-10 bg-slate-100 border-r border-slate-200 min-w-[160px]">Personel Satpam</th>`;
             for (let d = 1; d <= daysInMonth; d++) {
-                const dow = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+                const dow = new Date(Date.UTC(yearNum, monthNum - 1, d)).getUTCDay();
                 const isWeekend = dow === 0 || dow === 6;
-                headCols += `<th class="py-2 px-1.5 text-center min-w-[34px] border-r border-slate-200 ${isWeekend ? "bg-rose-50 text-rose-700" : ""}">
-                    <span class="block text-[9px] font-semibold">${dayNames[dow]}</span>
-                    <span class="text-xs font-extrabold">${d}</span>
-                </th>`;
+                headCols += `<th class="py-2 px-1 text-center min-w-[32px] border-r border-slate-200 ${isWeekend ? "bg-rose-50 text-rose-700" : ""}">${d}</th>`;
             }
+            headCols += `
+                <th class="py-2 px-2 text-center bg-amber-50 text-amber-900 border-r border-slate-200">P</th>
+                <th class="py-2 px-2 text-center bg-indigo-50 text-indigo-900 border-r border-slate-200">M</th>
+                <th class="py-2 px-2 text-center bg-rose-50 text-rose-800">L</th>
+            `;
             thead.innerHTML = `<tr>${headCols}</tr>`;
 
-            const satpams = getSatpamUsers();
-            if (satpams.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${daysInMonth + 1}" class="py-8 text-center text-xs text-slate-400">Belum ada pengguna dengan jabatan Satpam yang aktif.</td></tr>`;
+            if (satpamList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${daysInMonth + 4}" class="py-8 text-center text-xs text-slate-400">Belum ada akun aktif dengan jabatan <b>Satpam</b>. Tambahkan atau aktifkan akun Satpam di menu <b>Kelola User</b>.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = satpams.map(u => {
-                let cells = `<td class="py-2.5 px-3 font-bold text-slate-900 sticky left-0 bg-white z-10 border-r border-slate-200 whitespace-nowrap">${u.nama}</td>`;
+            tbody.innerHTML = satpamList.map((u) => {
+                let countP = 0;
+                let countM = 0;
+                let countL = 0;
+                let dayCells = "";
+
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const iso = `${yearStr}-${monthStr}-${String(d).padStart(2, "0")}`;
-                    const sh = getSatpamShiftForDate(u.id, iso);
-                    let badge = `<span class="text-slate-300">-</span>`;
-                    let cellBg = "hover:bg-slate-100";
-                    if (sh === "PAGI") {
-                        badge = `<span class="inline-block w-6 h-6 leading-6 rounded-lg bg-amber-100 text-amber-900 font-extrabold text-[11px]">P</span>`;
-                    } else if (sh === "MALAM") {
-                        badge = `<span class="inline-block w-6 h-6 leading-6 rounded-lg bg-indigo-100 text-indigo-900 font-extrabold text-[11px]">M</span>`;
-                    } else if (sh === "OFF") {
-                        badge = `<span class="inline-block w-6 h-6 leading-6 rounded-lg bg-rose-100 text-rose-800 font-extrabold text-[11px]">L</span>`;
+                    const isoDate = `${yearNum}-${String(monthNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    const shift = getSatpamShiftForDate(u.id, isoDate);
+                    let codeText = "-";
+                    let cellClass = "bg-white text-slate-400 hover:bg-slate-100";
+
+                    if (shift === "PAGI") {
+                        codeText = "P";
+                        cellClass = "bg-amber-100 text-amber-900 font-extrabold hover:bg-amber-200";
+                        countP++;
+                    } else if (shift === "MALAM") {
+                        codeText = "M";
+                        cellClass = "bg-indigo-100 text-indigo-900 font-extrabold hover:bg-indigo-200";
+                        countM++;
+                    } else if (shift === "OFF") {
+                        codeText = "L";
+                        cellClass = "bg-rose-100 text-rose-800 font-extrabold hover:bg-rose-200";
+                        countL++;
                     }
-                    cells += `<td onclick="cycleSatpamShiftCell('${u.id}', '${iso}')" title="Klik untuk ubah shift ${u.nama} (${iso})" class="py-1.5 px-1 text-center border-r border-slate-100 cursor-pointer select-none ${cellBg}">${badge}</td>`;
+
+                    dayCells += `
+                        <td onclick="cycleSatpamShiftCell('${u.id}', '${isoDate}')" title="Klik untuk ubah shift ${u.nama} (${formatTanggalIndonesia(isoDate)})" class="py-2 px-1 text-center border-r border-slate-200 cursor-pointer select-none transition ${cellClass}">
+                            ${codeText}
+                        </td>
+                    `;
                 }
-                return `<tr>${cells}</tr>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 px-3 sticky left-0 z-10 bg-white border-r border-slate-200 font-bold text-slate-900 whitespace-nowrap">${u.nama}</td>
+                        ${dayCells}
+                        <td class="py-2 px-2 text-center font-extrabold text-amber-800 bg-amber-50/50 border-r border-slate-200">${countP}</td>
+                        <td class="py-2 px-2 text-center font-extrabold text-indigo-800 bg-indigo-50/50 border-r border-slate-200">${countM}</td>
+                        <td class="py-2 px-2 text-center font-extrabold text-rose-700 bg-rose-50/50">${countL}</td>
+                    </tr>
+                `;
             }).join("");
         }
 
         async function cycleSatpamShiftCell(userId, isoDate) {
-            const order = [null, "PAGI", "MALAM", "OFF"];
             const current = getSatpamShiftForDate(userId, isoDate);
-            const next = order[(order.indexOf(current) + 1) % order.length];
+            const order = [null, "PAGI", "MALAM", "OFF"];
+            const nextShift = order[(order.indexOf(current) + 1) % order.length];
             const docId = `SHIFT-${userId}-${isoDate}`;
+            const userObj = appState.usersList.find(u => u.id === userId);
 
             appState.shiftSchedules = appState.shiftSchedules.filter(s => !(s.userId === userId && s.tanggal === isoDate));
-            if (next) {
-                const item = { id: docId, userId, tanggal: isoDate, shift: next };
-                appState.shiftSchedules.push(item);
+
+            if (nextShift) {
+                const newItem = {
+                    id: docId,
+                    userId,
+                    nama: userObj?.nama || "",
+                    tanggal: isoDate,
+                    shift: nextShift
+                };
+                appState.shiftSchedules.push(newItem);
                 saveLocalBackup();
                 renderAdminShiftTable();
-                await CloudBridge.setDoc("jadwal_shift_satpam", docId, item);
+                await CloudBridge.setDoc("jadwal_shift_satpam", docId, newItem);
             } else {
                 saveLocalBackup();
                 renderAdminShiftTable();
@@ -4888,149 +5115,153 @@
             const startIso = document.getElementById("shift-manual-tanggal")?.value;
             const endIso = document.getElementById("shift-manual-tanggal-selesai")?.value || startIso;
             const userId = document.getElementById("shift-manual-user")?.value;
-            const shift = document.getElementById("shift-manual-kode")?.value;
+            const shiftKode = document.getElementById("shift-manual-kode")?.value;
 
-            if (!startIso || !endIso || endIso < startIso || !userId || !shift) {
-                showToast("Lengkapi rentang tanggal, personel Satpam, dan kode shift.", "warning");
+            if (!userId || !startIso || !endIso || endIso < startIso) {
+                showToast("Pilih personel Satpam dan rentang tanggal yang valid.", "warning");
                 return;
             }
 
-            const [sy, sm, sd] = startIso.split("-").map(Number);
-            const [ey, em, ed] = endIso.split("-").map(Number);
-            const cur = new Date(Date.UTC(sy, sm - 1, sd));
-            const end = new Date(Date.UTC(ey, em - 1, ed));
+            const userObj = appState.usersList.find(u => u.id === userId);
+            const dates = buildDateRangeArray(startIso, endIso);
 
-            let count = 0;
-            while (cur <= end && count < 62) {
-                count++;
-                const iso = `${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, "0")}-${String(cur.getUTCDate()).padStart(2, "0")}`;
-                const docId = `SHIFT-${userId}-${iso}`;
-                appState.shiftSchedules = appState.shiftSchedules.filter(s => !(s.userId === userId && s.tanggal === iso));
-                const item = { id: docId, userId, tanggal: iso, shift };
-                appState.shiftSchedules.push(item);
-                await CloudBridge.setDoc("jadwal_shift_satpam", docId, item);
-                cur.setUTCDate(cur.getUTCDate() + 1);
+            for (const isoDate of dates) {
+                const docId = `SHIFT-${userId}-${isoDate}`;
+                appState.shiftSchedules = appState.shiftSchedules.filter(s => !(s.userId === userId && s.tanggal === isoDate));
+                const newItem = {
+                    id: docId,
+                    userId,
+                    nama: userObj?.nama || "",
+                    tanggal: isoDate,
+                    shift: shiftKode
+                };
+                appState.shiftSchedules.push(newItem);
+                await CloudBridge.setDoc("jadwal_shift_satpam", docId, newItem);
             }
 
             saveLocalBackup();
             renderAdminShiftTable();
-            showToast(`Jadwal shift berhasil diterapkan untuk ${count} hari.`, "success");
-        }
-
-        function hapusSemuaJadwalShiftBulanIni() {
-            const monthVal = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
-            openKonfirmasiHapusModal(
-                "Reset Jadwal Shift Bulan Ini?",
-                `Apakah Anda yakin ingin menghapus seluruh pengaturan shift Satpam pada bulan ${monthVal}?`,
-                async () => {
-                    const toRemove = appState.shiftSchedules.filter(s => String(s.tanggal || "").startsWith(monthVal));
-                    appState.shiftSchedules = appState.shiftSchedules.filter(s => !String(s.tanggal || "").startsWith(monthVal));
-                    saveLocalBackup();
-                    renderAdminShiftTable();
-                    for (const item of toRemove) {
-                        if (item.id) await CloudBridge.deleteDoc("jadwal_shift_satpam", item.id);
-                    }
-                    showToast(`Jadwal shift bulan ${monthVal} berhasil direset.`, "info");
-                }
-            );
+            showToast(`Jadwal shift ${shiftKode} berhasil diterapkan untuk ${dates.length} hari.`, "success");
         }
 
         function downloadTemplateShiftSatpam() {
             if (typeof XLSX === "undefined") {
-                showToast("Library Excel belum siap.", "warning");
+                showToast("Library Excel belum siap. Muat ulang halaman.", "warning");
                 return;
             }
-            const monthVal = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
-            const [yearStr, monthStr] = monthVal.split("-");
-            const daysInMonth = new Date(Date.UTC(parseInt(yearStr, 10), parseInt(monthStr, 10), 0)).getUTCDate();
-            const satpams = getSatpamUsers();
-            const shortMap = { PAGI: "P", MALAM: "M", OFF: "L" };
+            const monthStr = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
+            const [yearNum, monthNum] = monthStr.split("-").map(Number);
+            const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+            const satpamList = getSatpamUsersList();
 
-            const rows = (satpams.length > 0 ? satpams : [{ id: "SAMPLE", nama: "Nama Satpam", username: "satpam1" }]).map(u => {
-                const row = { Username: u.username, Nama: u.nama };
+            const rows = (satpamList.length > 0 ? satpamList : [{ username: "satpam1", nama: "Contoh Nama Satpam", id: "SAMPLE" }]).map(u => {
+                const row = {
+                    Username: u.username,
+                    Nama_Satpam: u.nama
+                };
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const iso = `${yearStr}-${monthStr}-${String(d).padStart(2, "0")}`;
+                    const iso = `${yearNum}-${String(monthNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
                     const sh = getSatpamShiftForDate(u.id, iso);
-                    row[String(d)] = sh ? (shortMap[sh] || "") : "";
+                    row[String(d)] = sh === "PAGI" ? "P" : sh === "MALAM" ? "M" : sh === "OFF" ? "L" : "";
                 }
                 return row;
             });
 
             const ws = XLSX.utils.json_to_sheet(rows);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, `Shift_${monthVal}`);
-            XLSX.writeFile(wb, `Jadwal_Shift_Satpam_${monthVal}.xlsx`);
-            showToast("Template / Export Excel jadwal shift berhasil diunduh.", "success");
+            XLSX.utils.book_append_sheet(wb, ws, `Shift_${monthStr}`);
+            XLSX.writeFile(wb, `Jadwal_Shift_Satpam_${monthStr}.xlsx`);
+            showToast("Template / Rekap Excel Jadwal Shift berhasil diunduh.", "success");
         }
 
-        function handleUploadShiftExcel(event) {
-            const file = event.target?.files?.[0];
+        async function handleUploadShiftExcel(event) {
+            const file = event.target.files?.[0];
             if (!file) return;
             if (typeof XLSX === "undefined") {
-                showToast("Library pembaca Excel belum termuat.", "error");
+                showToast("Library pembaca Excel tidak tersedia.", "error");
                 return;
             }
 
-            const monthVal = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
-            const [yearStr, monthStr] = monthVal.split("-");
-            const reader = new FileReader();
+            try {
+                const buffer = await file.arrayBuffer();
+                const wb = XLSX.read(buffer, { type: "array" });
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
 
-            reader.onload = async (ev) => {
-                try {
-                    const data = new Uint8Array(ev.target.result);
-                    const wb = XLSX.read(data, { type: "array" });
-                    const sheet = wb.Sheets[wb.SheetNames[0]];
-                    const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-                    const satpams = getSatpamUsers();
-                    let updatedCount = 0;
+                const monthStr = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
+                const [yearNum, monthNum] = monthStr.split("-").map(Number);
+                const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+                const satpamList = getSatpamUsersList();
 
-                    for (const row of jsonRows) {
-                        const rowUsername = String(row.Username || row.username || "").trim().toLowerCase();
-                        const rowNama = String(row.Nama || row.nama || "").trim().toLowerCase();
-                        const user = satpams.find(u =>
-                            (rowUsername && String(u.username || "").toLowerCase() === rowUsername) ||
-                            (rowNama && String(u.nama || "").toLowerCase() === rowNama)
-                        );
-                        if (!user) continue;
+                let updatedCount = 0;
+                for (const row of rows) {
+                    const uname = String(row.Username || row.username || "").trim().toLowerCase();
+                    const namaExcel = String(row.Nama_Satpam || row.Nama || row.nama || "").trim().toLowerCase();
+                    const userObj = satpamList.find(u =>
+                        (uname && String(u.username || "").toLowerCase() === uname) ||
+                        (namaExcel && String(u.nama || "").toLowerCase() === namaExcel)
+                    );
+                    if (!userObj) continue;
 
-                        for (let d = 1; d <= 31; d++) {
-                            const rawCell = String(row[String(d)] ?? row[d] ?? "").trim().toUpperCase();
-                            if (!rawCell) continue;
-                            let shiftCode = null;
-                            if (rawCell === "P" || rawCell === "PAGI") shiftCode = "PAGI";
-                            else if (rawCell === "M" || rawCell === "MALAM") shiftCode = "MALAM";
-                            else if (rawCell === "L" || rawCell === "OFF" || rawCell === "LIBUR") shiftCode = "OFF";
-                            if (!shiftCode) continue;
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const rawVal = String(row[String(d)] ?? "").trim().toUpperCase();
+                        let mappedShift = null;
+                        if (rawVal === "P" || rawVal === "PAGI") mappedShift = "PAGI";
+                        else if (rawVal === "M" || rawVal === "MALAM") mappedShift = "MALAM";
+                        else if (rawVal === "L" || rawVal === "OFF" || rawVal === "LIBUR") mappedShift = "OFF";
+                        if (!mappedShift) continue;
 
-                            const iso = `${yearStr}-${monthStr}-${String(d).padStart(2, "0")}`;
-                            const docId = `SHIFT-${user.id}-${iso}`;
-                            appState.shiftSchedules = appState.shiftSchedules.filter(s => !(s.userId === user.id && s.tanggal === iso));
-                            const item = { id: docId, userId: user.id, tanggal: iso, shift: shiftCode };
-                            appState.shiftSchedules.push(item);
-                            await CloudBridge.setDoc("jadwal_shift_satpam", docId, item);
-                            updatedCount++;
-                        }
+                        const isoDate = `${yearNum}-${String(monthNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                        const docId = `SHIFT-${userObj.id}-${isoDate}`;
+                        appState.shiftSchedules = appState.shiftSchedules.filter(s => !(s.userId === userObj.id && s.tanggal === isoDate));
+                        const newItem = {
+                            id: docId,
+                            userId: userObj.id,
+                            nama: userObj.nama,
+                            tanggal: isoDate,
+                            shift: mappedShift
+                        };
+                        appState.shiftSchedules.push(newItem);
+                        await CloudBridge.setDoc("jadwal_shift_satpam", docId, newItem);
+                        updatedCount++;
                     }
-
-                    saveLocalBackup();
-                    renderAdminShiftTable();
-                    showToast(`Berhasil mengimpor ${updatedCount} jadwal shift dari Excel!`, "success");
-                } catch (err) {
-                    showToast("Format file Excel tidak valid.", "error");
-                } finally {
-                    event.target.value = "";
                 }
-            };
-            reader.readAsArrayBuffer(file);
+
+                saveLocalBackup();
+                renderAdminShiftTable();
+                showToast(`Berhasil mengimpor ${updatedCount} sel jadwal shift dari Excel.`, "success");
+            } catch (err) {
+                showToast("Gagal membaca file Excel. Pastikan format kolom sesuai template.", "error");
+            } finally {
+                event.target.value = "";
+            }
         }
 
-        // ==================== DASBOR ADMIN: KELOLA USER & SENSOR PIN ====================
+        function hapusSemuaJadwalShiftBulanIni() {
+            const monthStr = document.getElementById("filter-shift-month")?.value || getTodayISODate().slice(0, 7);
+            openKonfirmasiHapusModal(
+                "Reset Jadwal Shift Bulan Ini?",
+                `Apakah Anda yakin ingin menghapus seluruh pengaturan shift Satpam pada bulan ${monthStr}?`,
+                async () => {
+                    const toDelete = appState.shiftSchedules.filter(s => String(s.tanggal || "").startsWith(monthStr));
+                    for (const item of toDelete) {
+                        if (item.id) await CloudBridge.deleteDoc("jadwal_shift_satpam", item.id);
+                    }
+                    appState.shiftSchedules = appState.shiftSchedules.filter(s => !String(s.tanggal || "").startsWith(monthStr));
+                    saveLocalBackup();
+                    renderAdminShiftTable();
+                    showToast(`Jadwal shift bulan ${monthStr} berhasil direset.`, "info");
+                }
+            );
+        }
+
+        // ==================== DASBOR ADMIN: KELOLA USER PENGGUNA ====================
         function updatePendingUsersBadge() {
-            const pendingCount = appState.usersList.filter(u => u.status === "pending").length;
             const badge = document.getElementById("badge-pending-users");
             if (!badge) return;
-            badge.textContent = String(pendingCount);
-            badge.classList.toggle("hidden", pendingCount === 0);
+            const count = appState.usersList.filter(u => u.status === "pending").length;
+            badge.textContent = String(count);
+            badge.classList.toggle("hidden", count === 0);
         }
 
         function renderAdminUsersTable() {
@@ -5039,65 +5270,80 @@
             const mobileCards = document.getElementById("cards-admin-users-mobile");
             if (!tbody) return;
 
-            if (appState.usersList.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">Belum ada akun pengguna terdaftar.</td></tr>`;
-                if (mobileCards) mobileCards.innerHTML = `<div class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Belum ada akun pengguna terdaftar.</div>`;
+            const sorted = [...appState.usersList].sort((a, b) => {
+                if (a.status === "pending" && b.status !== "pending") return -1;
+                if (a.status !== "pending" && b.status === "pending") return 1;
+                return String(a.nama || "").localeCompare(String(b.nama || ""));
+            });
+
+            if (sorted.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">Belum ada akun pegawai terdaftar.</td></tr>`;
+                if (mobileCards) mobileCards.innerHTML = `<div class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Belum ada akun pegawai terdaftar.</div>`;
                 return;
             }
 
             if (mobileCards) {
-                mobileCards.innerHTML = appState.usersList.map(u => {
-                    const isActive = u.status === "active";
-                    const remQuota = getRemainingAnnualQuota(u.id);
-                    const statusBadge = isActive
-                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Aktif</span>`
-                        : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Menunggu</span>`;
+                mobileCards.innerHTML = sorted.map(u => {
+                    const isPending = u.status === "pending";
+                    const rem = getRemainingAnnualQuota(u.id);
+                    const total = Number(u.kuotaTahunan) || 12;
                     return `
-                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border ${isPending ? "border-amber-300 bg-amber-50/40" : "border-slate-200"} space-y-2">
                             <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <p class="text-xs font-extrabold text-slate-900 truncate">${u.nama}</p>
-                                    <p class="text-[11px] text-slate-500">${u.jabatan} • @${u.username}</p>
+                                <div>
+                                    <p class="text-xs font-extrabold text-slate-900">${u.nama}</p>
+                                    <p class="text-[11px] text-slate-500">${u.jabatan} • <span class="font-mono">@${u.username}</span></p>
                                 </div>
-                                ${statusBadge}
+                                ${isPending
+                                    ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Menunggu</span>`
+                                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Aktif (${rem}/${total} Hr)</span>`}
                             </div>
-                            <div class="flex items-center justify-between text-[11px] bg-white px-3 py-2 rounded-xl border border-slate-100">
-                                <span class="text-slate-500">PIN: <b class="font-mono tracking-widest text-slate-700">••••</b></span>
-                                <span class="font-bold text-indigo-700">Sisa Cuti: ${remQuota} Hr</span>
-                            </div>
-                            <div class="flex items-center justify-end gap-1.5">
-                                ${!isActive ? `<button type="button" onclick="aktivasiUserAdmin('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-check mr-1"></i> Setujui</button>` : ""}
-                                <button type="button" onclick="openEditUserModal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-pen mr-1"></i> Edit</button>
-                                <button type="button" onclick="hapusUserAdmin('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>
+                            <div class="flex items-center justify-end gap-1.5 pt-1">
+                                ${isPending ? `<button type="button" onclick="setujuiUserBaru('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-check mr-1"></i> Aktifkan</button>` : ""}
+                                <button type="button" onclick="openEditUserModal('${u.id}')" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-pen mr-1"></i> Edit</button>
+                                <button type="button" onclick="hapusUserAdmin('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>
                             </div>
                         </div>
                     `;
                 }).join("");
             }
 
-            tbody.innerHTML = appState.usersList.map((u, idx) => {
-                const isActive = u.status === "active";
-                const remQuota = getRemainingAnnualQuota(u.id);
-                const statusBadge = isActive
-                    ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">Aktif</span>`
-                    : `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Menunggu</span>`;
+            tbody.innerHTML = sorted.map((u, idx) => {
+                const isPending = u.status === "pending";
+                const rem = getRemainingAnnualQuota(u.id);
+                const total = Number(u.kuotaTahunan) || 12;
+                const statusBadge = isPending
+                    ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Menunggu</span>`
+                    : `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">Aktif</span>`;
+
                 return `
-                    <tr class="hover:bg-slate-50">
+                    <tr class="hover:bg-slate-50 ${isPending ? "bg-amber-50/30" : ""}">
                         <td class="py-3 px-3 text-slate-500 font-semibold">${idx + 1}</td>
                         <td class="py-3 px-3 font-bold text-slate-900">${u.nama}</td>
                         <td class="py-3 px-3 text-slate-600">${u.jabatan}</td>
                         <td class="py-3 px-3 font-mono text-xs text-slate-700">${u.username}</td>
-                        <td class="py-3 px-3 font-mono text-xs tracking-widest text-slate-500">••••</td>
-                        <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${remQuota} Hari</span></td>
+                        <td class="py-3 px-3 font-mono text-xs text-slate-400">••••</td>
+                        <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${rem} / ${total} Hr</span></td>
                         <td class="py-3 px-3">${statusBadge}</td>
                         <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
-                            ${!isActive ? `<button type="button" onclick="aktivasiUserAdmin('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer" title="Setujui Akun"><i class="fa-solid fa-check mr-1"></i>Setujui</button>` : ""}
-                            <button type="button" onclick="openEditUserModal('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer" title="Edit User"><i class="fa-solid fa-pen"></i></button>
-                            <button type="button" onclick="hapusUserAdmin('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer" title="Hapus User"><i class="fa-solid fa-trash-can"></i></button>
+                            ${isPending ? `<button type="button" onclick="setujuiUserBaru('${u.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer"><i class="fa-solid fa-check mr-1"></i>Setujui</button>` : ""}
+                            <button type="button" onclick="openEditUserModal('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer" title="Edit Akun"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="hapusUserAdmin('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer" title="Hapus Akun"><i class="fa-solid fa-trash-can"></i></button>
                         </td>
                     </tr>
                 `;
             }).join("");
+        }
+
+        async function setujuiUserBaru(id) {
+            const user = appState.usersList.find(u => u.id === id);
+            if (!user) return;
+            user.status = "active";
+            syncKasubagSignerName();
+            saveLocalBackup();
+            renderAdminUsersTable();
+            await CloudBridge.setDoc("users_ppnpn", user.id, user);
+            showToast(`Akun ${user.nama} telah diaktifkan!`, "success");
         }
 
         function openTambahUserModal() {
@@ -5124,7 +5370,7 @@
                 return;
             }
             if (username === "admin" || appState.usersList.some(u => String(u.username || "").toLowerCase() === username)) {
-                showToast("Username sudah terdaftar.", "error");
+                showToast("Username sudah terdaftar. Gunakan username lain.", "error");
                 return;
             }
 
@@ -5145,51 +5391,42 @@
             renderAdminUsersTable();
             closeTambahUserModal();
             await CloudBridge.setDoc("users_ppnpn", newUser.id, newUser);
-            await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
-            showToast(`Akun ${nama} berhasil ditambahkan.`, "success");
+            showToast(`Akun pegawai ${nama} berhasil ditambahkan.`, "success");
         }
 
-        function openEditUserModal(userId) {
-            const u = appState.usersList.find(item => item.id === userId);
+        function openEditUserModal(id) {
+            const u = appState.usersList.find(item => item.id === id);
             if (!u) return;
-
             document.getElementById("admin-edit-user-id").value = u.id;
             document.getElementById("admin-edit-nama").value = u.nama || "";
             document.getElementById("admin-edit-jabatan").value = u.jabatan || "Pramubakti";
             document.getElementById("admin-edit-status").value = u.status || "active";
             document.getElementById("admin-edit-username").value = u.username || "";
-
             const pinInput = document.getElementById("admin-edit-pin");
             const eyeIcon = document.getElementById("admin-edit-pin-eye-icon");
             if (pinInput) {
                 pinInput.value = u.pin || "";
                 pinInput.type = "password";
-                pinInput.readOnly = true;
             }
-            if (eyeIcon) {
-                eyeIcon.className = "fa-solid fa-eye text-sm";
-            }
-
+            if (eyeIcon) eyeIcon.className = "fa-solid fa-eye text-sm";
             document.getElementById("modal-edit-user")?.classList.remove("hidden");
         }
 
-        function toggleAdminEditPinVisibility() {
-            const pinInput = document.getElementById("admin-edit-pin");
-            const eyeIcon = document.getElementById("admin-edit-pin-eye-icon");
-            if (!pinInput || !eyeIcon) return;
-            if (pinInput.type === "password") {
-                pinInput.type = "text";
-                eyeIcon.className = "fa-solid fa-eye-slash text-sm";
-            } else {
-                pinInput.type = "password";
-                eyeIcon.className = "fa-solid fa-eye text-sm";
-            }
+        function closeEditUserModal() {
+            document.getElementById("modal-edit-user")?.classList.add("hidden");
         }
 
-        function closeEditUserModal() {
-            const pinInput = document.getElementById("admin-edit-pin");
-            if (pinInput) pinInput.type = "password";
-            document.getElementById("modal-edit-user")?.classList.add("hidden");
+        function toggleAdminEditPinVisibility() {
+            const input = document.getElementById("admin-edit-pin");
+            const icon = document.getElementById("admin-edit-pin-eye-icon");
+            if (!input || !icon) return;
+            if (input.type === "password") {
+                input.type = "text";
+                icon.className = "fa-solid fa-eye-slash text-sm";
+            } else {
+                input.type = "password";
+                icon.className = "fa-solid fa-eye text-sm";
+            }
         }
 
         async function submitAdminEditUser(e) {
@@ -5198,71 +5435,68 @@
             const u = appState.usersList.find(item => item.id === id);
             if (!u) return;
 
-            const newUsername = (document.getElementById("admin-edit-username")?.value || "").trim().toLowerCase().replace(/\s+/g, "");
-            if (!newUsername || newUsername === "admin" || appState.usersList.some(item => item.id !== id && String(item.username || "").toLowerCase() === newUsername)) {
-                showToast("Username tidak valid atau sudah digunakan.", "error");
+            const nama = (document.getElementById("admin-edit-nama")?.value || "").trim();
+            const jabatan = document.getElementById("admin-edit-jabatan")?.value || u.jabatan;
+            const status = document.getElementById("admin-edit-status")?.value || "active";
+            const username = (document.getElementById("admin-edit-username")?.value || "").trim().toLowerCase().replace(/\s+/g, "");
+
+            if (!nama || !username) {
+                showToast("Nama dan username tidak boleh kosong.", "warning");
+                return;
+            }
+            if (username === "admin" || appState.usersList.some(item => item.id !== id && String(item.username || "").toLowerCase() === username)) {
+                showToast("Username sudah digunakan oleh akun lain.", "error");
                 return;
             }
 
-            u.nama = (document.getElementById("admin-edit-nama")?.value || "").trim();
-            u.jabatan = document.getElementById("admin-edit-jabatan")?.value || u.jabatan;
-            u.status = document.getElementById("admin-edit-status")?.value || u.status;
-            u.username = newUsername;
+            u.nama = nama;
+            u.jabatan = jabatan;
+            u.status = status;
+            u.username = username;
 
             syncKasubagSignerName();
             saveLocalBackup();
             renderAdminUsersTable();
             closeEditUserModal();
             await CloudBridge.setDoc("users_ppnpn", u.id, u);
-            await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
-            showToast("Data akun pengguna berhasil diperbarui.", "success");
+            showToast(`Data akun ${nama} berhasil diperbarui.`, "success");
         }
 
-        async function aktivasiUserAdmin(userId) {
-            const u = appState.usersList.find(item => item.id === userId);
-            if (!u) return;
-            u.status = "active";
-            syncKasubagSignerName();
-            saveLocalBackup();
-            renderAdminUsersTable();
-            await CloudBridge.setDoc("users_ppnpn", u.id, u);
-            await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
-            showToast(`Akun ${u.nama} telah disetujui dan diaktifkan.`, "success");
-        }
-
-        function hapusUserAdmin(userId) {
-            const u = appState.usersList.find(item => item.id === userId);
+        function hapusUserAdmin(id) {
+            const u = appState.usersList.find(item => item.id === id);
             const label = u ? `${u.nama} (@${u.username})` : "akun ini";
             openKonfirmasiHapusModal(
-                "Hapus Akun Pengguna?",
-                `Apakah Anda yakin ingin menghapus akun ${label}? Data akun akan dihapus permanen.`,
+                "Hapus Akun Pegawai?",
+                `Apakah Anda yakin ingin menghapus ${label}? Data akun akan dihapus permanen dari sistem.`,
                 async () => {
-                    appState.usersList = appState.usersList.filter(item => item.id !== userId);
+                    appState.usersList = appState.usersList.filter(item => item.id !== id);
                     syncKasubagSignerName();
                     saveLocalBackup();
                     renderAdminUsersTable();
-                    await CloudBridge.deleteDoc("users_ppnpn", userId);
-                    showToast("Akun pengguna berhasil dihapus.", "info");
+                    await CloudBridge.deleteDoc("users_ppnpn", id);
+                    showToast("Akun pegawai berhasil dihapus.", "info");
                 }
             );
         }
 
-        // ==================== DASBOR ADMIN: PENGATURAN KOP, GPS & HARI LIBUR ====================
+        // ==================== DASBOR ADMIN: PENGATURAN KOP, LOGO & GPS ====================
         function populateSettingsForm() {
             const s = appState.settings;
-            const kop1 = document.getElementById("set-kop-1");
-            if (!kop1) return;
-            kop1.value = s.kop1 || "";
-            document.getElementById("set-kop-2").value = s.kop2 || "";
-            document.getElementById("set-kop-alamat").value = s.kopAlamat || "";
-            document.getElementById("set-pejabat-nama").value = s.pejabatNama || "";
-            document.getElementById("set-pejabat-jabatan").value = s.pejabatJabatan || "";
-            document.getElementById("set-admin-pin").value = s.adminPin || "123456";
-            document.getElementById("set-vapid-public-key").value = s.vapidPublicKey || "";
-            document.getElementById("set-kop-logo-url").value = s.kopLogo || "";
-            document.getElementById("set-office-lat").value = s.officeLat ?? 0.4803904;
-            document.getElementById("set-office-lng").value = s.officeLng ?? 101.4534672;
-            document.getElementById("set-office-radius").value = s.officeRadiusMeters ?? 1000;
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val ?? "";
+            };
+            setVal("set-kop-1", s.kop1);
+            setVal("set-kop-2", s.kop2);
+            setVal("set-kop-alamat", s.kopAlamat);
+            setVal("set-pejabat-nama", s.pejabatNama);
+            setVal("set-pejabat-jabatan", s.pejabatJabatan);
+            setVal("set-admin-pin", s.adminPin || "123456");
+            setVal("set-vapid-public-key", s.vapidPublicKey || "");
+            setVal("set-kop-logo-url", s.kopLogo || "");
+            setVal("set-office-lat", s.officeLat ?? 0.4803904);
+            setVal("set-office-lng", s.officeLng ?? 101.4534672);
+            setVal("set-office-radius", s.officeRadiusMeters ?? 1000);
             previewLogoKopFromUrl(s.kopLogo || "");
             renderCustomHolidaysList();
         }
@@ -5271,9 +5505,8 @@
             const img = document.getElementById("preview-setting-logo-img");
             const def = document.getElementById("preview-setting-logo-default");
             if (!img || !def) return;
-            const clean = String(url || "").trim();
-            if (clean) {
-                img.src = clean;
+            if (url && url.trim()) {
+                img.src = url.trim();
                 img.classList.remove("hidden");
                 def.classList.add("hidden");
             } else {
@@ -5284,14 +5517,26 @@
         }
 
         function handleUploadLogoKop(event) {
-            const file = event.target?.files?.[0];
+            const file = event.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (ev) => {
-                const dataUrl = ev.target?.result || "";
-                const urlInput = document.getElementById("set-kop-logo-url");
-                if (urlInput) urlInput.value = dataUrl;
-                previewLogoKopFromUrl(dataUrl);
+            reader.onload = (e) => {
+                const imgObj = new Image();
+                imgObj.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    const maxDim = 220;
+                    const scale = Math.min(1, maxDim / Math.max(imgObj.width, imgObj.height));
+                    canvas.width = Math.round(imgObj.width * scale);
+                    canvas.height = Math.round(imgObj.height * scale);
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(imgObj, 0, 0, canvas.width, canvas.height);
+                    const compressedDataUrl = canvas.toDataURL("image/png", 0.85);
+                    const urlInput = document.getElementById("set-kop-logo-url");
+                    if (urlInput) urlInput.value = compressedDataUrl;
+                    previewLogoKopFromUrl(compressedDataUrl);
+                    showToast("Logo kop berhasil dimuat. Tekan Simpan Semua Pengaturan untuk menerapkan.", "info");
+                };
+                imgObj.src = e.target.result;
             };
             reader.readAsDataURL(file);
         }
@@ -5302,23 +5547,23 @@
             if (urlInput) urlInput.value = "";
             if (fileInput) fileInput.value = "";
             previewLogoKopFromUrl("");
-            showToast("Logo kop dikembalikan ke bawaan Kemenkeu.", "info");
+            showToast("Logo dikembalikan ke lambang bawaan Kemenkeu.", "info");
         }
 
         function kalibrasiTitikKantorDariGps() {
             if (!navigator.geolocation) {
-                showToast("Perangkat tidak mendukung GPS.", "error");
+                showToast("Perangkat ini tidak mendukung deteksi GPS.", "error");
                 return;
             }
-            showToast("Mengambil koordinat GPS Anda saat ini...", "info");
+            showToast("Mengambil koordinat GPS perangkat Anda...", "info");
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    document.getElementById("set-office-lat").value = pos.coords.latitude;
-                    document.getElementById("set-office-lng").value = pos.coords.longitude;
-                    showToast("Koordinat kantor berhasil diperbarui dari lokasi Anda!", "success");
+                    document.getElementById("set-office-lat").value = pos.coords.latitude.toFixed(7);
+                    document.getElementById("set-office-lng").value = pos.coords.longitude.toFixed(7);
+                    showToast("Koordinat GPS berhasil diisikan. Jangan lupa simpan pengaturan.", "success");
                 },
                 () => {
-                    showToast("Gagal mendeteksi lokasi GPS. Pastikan izin lokasi aktif.", "error");
+                    showToast("Gagal mendapatkan lokasi GPS. Pastikan izin lokasi aktif.", "error");
                 },
                 { enableHighAccuracy: true, timeout: 10000 }
             );
@@ -5327,16 +5572,16 @@
         function renderCustomHolidaysList() {
             const container = document.getElementById("daftar-libur-custom-list");
             if (!container) return;
-            const custom = appState.settings.customHolidays || {};
-            const entries = Object.entries(custom).sort((a, b) => a[0].localeCompare(b[0]));
+            const map = appState.settings.customHolidays || {};
+            const entries = Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
             if (entries.length === 0) {
-                container.innerHTML = `<span class="text-xs text-amber-800/70 italic">Belum ada tanggal merah tambahan.</span>`;
+                container.innerHTML = `<span class="text-xs text-amber-800/70 italic">Belum ada tanggal libur tambahan yang diatur.</span>`;
                 return;
             }
             container.innerHTML = entries.map(([iso, ket]) => `
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-semibold text-amber-950 shadow-sm">
-                    <span>${formatTanggalIndonesia(iso)}: ${ket}</span>
-                    <button type="button" onclick="hapusTanggalMerahCustom('${iso}')" class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer">&times;</button>
+                    <span>${formatTanggalIndonesia(iso)} — ${ket}</span>
+                    <button type="button" onclick="hapusTanggalMerahCustom('${iso}')" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer" title="Hapus">&times;</button>
                 </span>
             `).join("");
         }
@@ -5345,7 +5590,7 @@
             const tgl = document.getElementById("input-libur-tanggal")?.value;
             const ket = (document.getElementById("input-libur-keterangan")?.value || "").trim();
             if (!tgl || !ket) {
-                showToast("Isi tanggal dan keterangan hari libur.", "warning");
+                showToast("Isi tanggal dan keterangan hari libur terlebih dahulu.", "warning");
                 return;
             }
             if (!appState.settings.customHolidays) appState.settings.customHolidays = {};
@@ -5353,7 +5598,7 @@
             document.getElementById("input-libur-tanggal").value = "";
             document.getElementById("input-libur-keterangan").value = "";
             renderCustomHolidaysList();
-            showToast("Tanggal merah ditambahkan. Klik 'Simpan Semua Pengaturan' untuk menyimpan permanen.", "info");
+            showToast("Tanggal libur ditambahkan ke daftar. Klik Simpan Semua Pengaturan.", "info");
         }
 
         function hapusTanggalMerahCustom(iso) {
@@ -5370,13 +5615,16 @@
             appState.settings.kopAlamat = (document.getElementById("set-kop-alamat")?.value || "").trim();
             appState.settings.pejabatNama = (document.getElementById("set-pejabat-nama")?.value || "").trim();
             appState.settings.pejabatJabatan = (document.getElementById("set-pejabat-jabatan")?.value || "").trim();
-            appState.settings.vapidPublicKey = (document.getElementById("set-vapid-public-key")?.value || "").trim();
             appState.settings.kopLogo = (document.getElementById("set-kop-logo-url")?.value || "").trim();
+            appState.settings.vapidPublicKey = (document.getElementById("set-vapid-public-key")?.value || "").trim();
 
-            if (appState.adminRole !== "kasubag") {
-                const newAdminPin = (document.getElementById("set-admin-pin")?.value || "").trim();
-                if (newAdminPin.length >= 4) {
-                    appState.settings.adminPin = newAdminPin;
+            const newAdminPin = (document.getElementById("set-admin-pin")?.value || "").trim();
+            if (newAdminPin.length >= 4) {
+                appState.settings.adminPin = newAdminPin;
+                if (appState.currentUser && appState.currentUser.id === "ADMIN-DEFAULT") {
+                    appState.currentUser.pin = newAdminPin;
+                    saveActiveSession(appState.currentUser, true, "admin");
+                    saveQuickLoginProfile(appState.currentUser, true, "admin");
                 }
             }
 
@@ -5389,73 +5637,109 @@
 
             saveLocalBackup();
             await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
-            showToast("Seluruh pengaturan instansi & GPS berhasil disimpan!", "success");
+            showToast("Seluruh pengaturan kop surat, pejabat, dan titik GPS berhasil disimpan!", "success");
         }
 
-        // ==================== MODAL KONFIRMASI HAPUS GENERIK ====================
-        let pendingDeleteCallback = null;
+        // ==================== MODAL KONFIRMASI HAPUS DATA ====================
+        let pendingDeleteAction = null;
 
-        function openKonfirmasiHapusModal(title, text, onConfirm) {
+        function openKonfirmasiHapusModal(title, text, onConfirmCallback) {
+            pendingDeleteAction = typeof onConfirmCallback === "function" ? onConfirmCallback : null;
             const titleEl = document.getElementById("konfirmasi-hapus-title");
             const textEl = document.getElementById("konfirmasi-hapus-text");
             if (titleEl) titleEl.textContent = title || "Konfirmasi Penghapusan";
             if (textEl) textEl.textContent = text || "Apakah Anda yakin ingin menghapus data ini?";
-            pendingDeleteCallback = typeof onConfirm === "function" ? onConfirm : null;
             document.getElementById("modal-konfirmasi-hapus")?.classList.remove("hidden");
         }
 
         function closeKonfirmasiHapusModal() {
-            pendingDeleteCallback = null;
+            pendingDeleteAction = null;
             document.getElementById("modal-konfirmasi-hapus")?.classList.add("hidden");
         }
 
         async function eksekusiKonfirmasiHapus() {
-            const cb = pendingDeleteCallback;
+            const action = pendingDeleteAction;
             closeKonfirmasiHapusModal();
-            if (cb) await cb();
+            if (action) {
+                await action();
+            }
         }
 
-        // ==================== JAM SERVER REAL-TIME & INISIALISASI PORTAL ====================
-        function updateLiveClockDisplay() {
-            const dateEl = document.getElementById("absensi-live-date");
-            const clockEl = document.getElementById("absensi-live-clock");
-            if (!dateEl && !clockEl) return;
-
+        // ==================== JAM REAL-TIME SERVER WIB, BANNER CUTI HARI INI & INISIALISASI ====================
+        function updateLiveClockAndBanners() {
             const p = ServerClock.wibParts();
-            const hariList = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-            const bulanList = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+            const hh = String(p.hours).padStart(2, "0");
+            const mm = String(p.minutes).padStart(2, "0");
+            const ss = String(p.seconds).padStart(2, "0");
+            const todayIso = `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+            const hariNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
+            const clockEl = document.getElementById("absensi-live-clock");
+            const dateEl = document.getElementById("absensi-live-date");
+            if (clockEl) clockEl.textContent = `${hh}:${mm}:${ss} WIB`;
             if (dateEl) {
-                dateEl.textContent = `${hariList[p.dayOfWeek]}, ${p.day} ${bulanList[p.month - 1]} ${p.year}`;
-            }
-            if (clockEl) {
-                const hh = String(p.hours).padStart(2, "0");
-                const mm = String(p.minutes).padStart(2, "0");
-                const ss = String(p.seconds).padStart(2, "0");
-                clockEl.textContent = `${hh}:${mm}:${ss} WIB`;
+                const syncBadge = ServerClock.synced ? "Waktu Server Terverifikasi" : "Waktu Perangkat";
+                dateEl.textContent = `${hariNames[p.dayOfWeek]}, ${formatTanggalIndonesia(todayIso)} • ${syncBadge}`;
             }
 
-            if (p.seconds === 0 && appState.currentUser && !appState.isAdmin) {
+            if (appState.isAdmin) {
+                const activeLeavesToday = appState.rekapList.filter(r => {
+                    if (r.jenisCuti !== "Dinas Luar" && r.status !== "Disetujui / Terverifikasi") return false;
+                    return todayIso >= r.tglMulai && todayIso <= r.tglSelesai;
+                });
+                const banner = document.getElementById("card-cuti-hari-ini-banner");
+                const stat = document.getElementById("stat-cuti-hari-ini");
+                const lbl = document.getElementById("label-cuti-hari-ini-tgl");
+                if (stat) stat.textContent = String(activeLeavesToday.length);
+                if (lbl) lbl.textContent = formatTanggalIndonesia(todayIso);
+                if (banner) banner.classList.toggle("hidden", activeLeavesToday.length === 0);
+            } else if (appState.currentUser && p.seconds % 30 === 0) {
                 checkAndNotifyMissedAttendance(false);
             }
+        }
+
+        function registerPwaServiceWorker() {
+            if (!("serviceWorker" in navigator)) return;
+            try {
+                const swCode = `
+                    self.addEventListener('install', (e) => self.skipWaiting());
+                    self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                    self.addEventListener('notificationclick', (event) => {
+                        event.notification.close();
+                        event.waitUntil(
+                            self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+                                if (clientList.length > 0) return clientList[0].focus();
+                                return self.clients.openWindow('./');
+                            })
+                        );
+                    });
+                `;
+                const blob = new Blob([swCode], { type: "application/javascript" });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            } catch (e) {}
         }
 
         async function initPortalApp() {
             loadLocalBackup();
             loadRememberedUsername();
             renderQuickLoginCard();
-            updateLiveClockDisplay();
-            setInterval(updateLiveClockDisplay, 1000);
+            registerPwaServiceWorker();
 
-            const restored = restoreActiveSession();
+            updateLiveClockAndBanners();
+            setInterval(updateLiveClockAndBanners, 1000);
+
+            restoreActiveSession();
             await ServerClock.syncNow();
+            updateLiveClockAndBanners();
             await syncFromCloud(true);
-            if (!restored && !appState.currentUser) {
-                renderQuickLoginCard();
-            }
         }
 
-        window.addEventListener("DOMContentLoaded", initPortalApp);
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", initPortalApp);
+        } else {
+            initPortalApp();
+        }
     </script>
 </body>
 </html>
