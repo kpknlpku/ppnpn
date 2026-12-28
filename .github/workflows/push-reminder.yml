@@ -2,7 +2,7 @@ name: Pengingat Presensi Otomatis KPKNL Pekanbaru
 
 on:
   schedule:
-    # Pukul 07:35 WIB (00:35 UTC) setiap hari agar tiba sebelum jam masuk 08:00 WIB (memperhitungkan antrean cron GitHub)
+    # Pukul 07:35 WIB (00:35 UTC) setiap hari agar tiba sebelum jam masuk 08:00 WIB
     - cron: '35 0 * * *'
     # Pukul 17:30 WIB (10:30 UTC) setiap hari (Absen Pulang Reguler/Shift Pagi & Absen Masuk Shift Malam)
     - cron: '30 10 * * *'
