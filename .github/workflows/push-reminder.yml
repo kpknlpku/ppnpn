@@ -1,11 +1,11 @@
 name: Pengingat Presensi Otomatis KPKNL Pekanbaru
 
 on:
-  schedule:
-    # Pukul 08:00 WIB (01:00 UTC) Senin - Jumat
-    - cron: '0 1 * * 1-5'
-    # Pukul 17:30 WIB (10:30 UTC) Senin - Jumat
-    - cron: '30 10 * * 1-5'
+schedule:
+    # Pukul 08:00 WIB (01:00 UTC) setiap hari (non-Satpam otomatis dilewati skrip saat libur)
+    - cron: '0 1 * * *'
+    # Pukul 17:30 WIB (10:30 UTC) setiap hari
+    - cron: '30 10 * * *'
   workflow_dispatch:
 
 jobs:
