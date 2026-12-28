@@ -1,8 +1,11 @@
-const CACHE_NAME = 'absensi-ppnpn-v4';
+const CACHE_NAME = 'absensi-ppnpn-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
