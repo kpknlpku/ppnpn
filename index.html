@@ -2679,8 +2679,6 @@
         let isCloudSyncing = false;
         let hasInitialCloudSnapshot = false;
         let knownRekapStatusMap = new Map();
-        let knownPendingUserIds = new Set();
-        let knownAbsensiMap = new Map();
         const memorySeenNotifKeys = new Set();
 
         function hasSeenRealtimeNotif(key) {
@@ -2710,65 +2708,18 @@
             showSystemOrSwNotification(title, bodyText, tagKey);
         }
 
-        function detectAndNotifyRealtimeChanges(prevRekapMap, prevPendingUsers, prevAbsensiMap, isFirstSnapshot) {
+        function detectAndNotifyRealtimeChanges(prevRekapMap, isFirstSnapshot) {
             if (!appState.currentUser) return;
 
             if (appState.isAdmin) {
-                if (!isFirstSnapshot) {
-                    const today = getTodayISODate();
-                    const yesterday = getYesterdayISODate();
-                    appState.absensiList.forEach(a => {
-                        if (a.tanggal !== today && a.tanggal !== yesterday) return;
-                        const prev = prevAbsensiMap.get(a.id);
-                        if (a.jamMasuk && (!prev || !prev.jamMasuk)) {
-                            const jarakInfo = a.jarakMasuk != null ? ` (jarak ${a.jarakMasuk} m)` : "";
-                            fireRealtimeAlert(
-                                `admin_abs_in_${a.id}_${a.jamMasuk}`,
-                                "📍 Presensi Masuk Pegawai",
-                                `${a.nama} (${a.jabatan}) telah Absen Masuk pukul ${a.jamMasuk} WIB${jarakInfo}.`,
-                                "success"
-                            );
-                        }
-                        if (a.jamPulang && (!prev || !prev.jamPulang)) {
-                            const jarakInfo = a.jarakPulang != null ? ` (jarak ${a.jarakPulang} m)` : "";
-                            fireRealtimeAlert(
-                                `admin_abs_out_${a.id}_${a.jamPulang}`,
-                                "🏠 Presensi Pulang Pegawai",
-                                `${a.nama} (${a.jabatan}) telah Absen Pulang pukul ${a.jamPulang} WIB${jarakInfo}.`,
-                                "info"
-                            );
-                        }
-                    });
-                }
-
                 appState.rekapList.forEach(r => {
+                    if (r.jenisCuti === "Dinas Luar") return;
                     const existedBefore = prevRekapMap.has(r.id);
-                    if (r.status === "Menunggu Pengesahan" && (!existedBefore || !isFirstSnapshot)) {
-                        const key = `admin_new_cuti_${r.id}`;
-                        if (!existedBefore || isFirstSnapshot) {
-                            fireRealtimeAlert(
-                                key,
-                                "📋 Pengajuan Cuti Baru",
-                                `${r.nama} (${r.jabatan}) mengajukan ${r.jenisCuti} ${r.lamaHari} hari (${formatTanggalIndonesia(r.tglMulai)}).`,
-                                "warning"
-                            );
-                        }
-                    } else if (r.jenisCuti === "Dinas Luar" && !existedBefore && !isFirstSnapshot) {
+                    if (r.status === "Menunggu Pengesahan" && (!existedBefore || isFirstSnapshot)) {
                         fireRealtimeAlert(
-                            `admin_new_dl_${r.id}`,
-                            "💼 Catatan Dinas Luar Baru",
-                            `${r.nama} (${r.jabatan}) mencatat Dinas Luar pada ${formatTanggalIndonesia(r.tglMulai)}.`,
-                            "info"
-                        );
-                    }
-                });
-
-                appState.usersList.forEach(u => {
-                    if (u.status === "pending" && !prevPendingUsers.has(u.id)) {
-                        fireRealtimeAlert(
-                            `admin_new_user_${u.id}`,
-                            "👤 Pendaftaran Akun Baru",
-                            `${u.nama} (${u.jabatan}) mendaftar akun baru dan menunggu aktivasi.`,
+                            `admin_new_cuti_${r.id}`,
+                            "📋 Pengajuan Cuti Baru",
+                            `${r.nama} (${r.jabatan}) mengajukan ${r.jenisCuti} ${r.lamaHari} hari (${formatTanggalIndonesia(r.tglMulai)}).`,
                             "warning"
                         );
                     }
@@ -2800,8 +2751,6 @@
             if (icon) icon.classList.add("fa-spin");
 
             const prevRekapMap = new Map(knownRekapStatusMap);
-            const prevPendingUsers = new Set(knownPendingUserIds);
-            const prevAbsensiMap = new Map(knownAbsensiMap);
             const isFirstSnapshot = !hasInitialCloudSnapshot;
 
             try {
@@ -2822,14 +2771,12 @@
                 }
 
                 knownRekapStatusMap = new Map(appState.rekapList.map(r => [r.id, r.status]));
-                knownPendingUserIds = new Set(appState.usersList.filter(u => u.status === "pending").map(u => u.id));
-                knownAbsensiMap = new Map(appState.absensiList.map(a => [a.id, { jamMasuk: a.jamMasuk || null, jamPulang: a.jamPulang || null }]));
                 hasInitialCloudSnapshot = true;
 
                 syncKasubagSignerName();
                 saveLocalBackup();
                 refreshAllActiveViews();
-                detectAndNotifyRealtimeChanges(prevRekapMap, prevPendingUsers, prevAbsensiMap, isFirstSnapshot);
+                detectAndNotifyRealtimeChanges(prevRekapMap, isFirstSnapshot);
                 if (!silent) showToast("Data berhasil disinkronkan dari Cloud.", "success");
             } catch (err) {
                 if (!silent) showToast("Gagal menyinkronkan ke Cloud, menggunakan penyimpanan lokal.", "warning");
