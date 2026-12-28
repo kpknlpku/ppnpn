@@ -64,17 +64,26 @@ self.addEventListener('push', (event) => {
   if (event.data) {
     try {
       const parsed = event.data.json();
-      data = { ...data, ...parsed };
+      data = {
+        title: parsed.notification?.title || parsed.title || data.title,
+        body: parsed.notification?.body || parsed.body || data.body,
+        url: parsed.data?.url || parsed.url || data.url,
+        icon: parsed.icon,
+        badge: parsed.badge,
+        tag: parsed.tag
+      };
     } catch (e) {
-      data.body = event.data.text();
+      data.body = event.data.text() || data.body;
     }
   }
 
   const options = {
     body: data.body,
-    ...(data.icon && { icon: data.icon }),
-    ...(data.badge && { badge: data.badge }),
-    vibrate: [200, 100, 200],
+    icon: data.icon || './icon-192.png',
+    badge: data.badge || './icon-192.png',
+    tag: data.tag || 'kpknl-presensi-reminder',
+    renotify: true,
+    vibrate: [250, 120, 250],
     data: { url: data.url || './index.html' }
   };
 
