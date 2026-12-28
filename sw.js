@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-ppnpn-v5';
+const CACHE_NAME = 'absensi-ppnpn-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -83,7 +83,9 @@ self.addEventListener('push', (event) => {
     badge: data.badge || './icon-192.png',
     tag: data.tag || 'kpknl-presensi-reminder',
     renotify: true,
-    vibrate: [250, 120, 250],
+    requireInteraction: true,
+    silent: false,
+    vibrate: [500, 200, 500, 200, 800],
     data: { url: data.url || './index.html' }
   };
 

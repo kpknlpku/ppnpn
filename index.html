@@ -5817,6 +5817,7 @@
 
             saveLocalBackup();
             await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
+            await syncWebPushSubscriptionToCloud(true);
             showToast("Seluruh pengaturan kop surat, pejabat, dan titik GPS berhasil disimpan!", "success");
         }
 

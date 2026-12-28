@@ -1,13 +1,16 @@
 // Skrip Node.js gratis untuk dijalankan via GitHub Actions Cron / Cloudflare Worker
-// Mengecek pegawai yang belum absen pada pukul 08:00 & 17:30 WIB lalu menembakkan Web Push ke HP pegawai
+// Mengecek pegawai yang belum absen pada pukul 07:35 & 17:30 WIB lalu menembakkan Web Push ke HP pegawai
 
 const webpush = require("web-push");
 
-// Isi VAPID Keys gratis (generate sekali lewat: npx web-push generate-vapid-keys)
-const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || "ISI_VAPID_PUBLIC_KEY_ANDA";
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "ISI_VAPID_PRIVATE_KEY_ANDA";
+// Kunci VAPID dari GitHub Secrets (generate sekali lewat: npx web-push generate-vapid-keys)
+let VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || "").trim();
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || "").trim();
+
+const FIREBASE_API_KEY = (process.env.FIREBASE_API_KEY || "AIzaSyCdglJmrepY8fMqVnrdN8EPWouvoykI9oI").trim();
 const PROJECT_ID = "e-cuti-kpknl-pekanbaru";
 const APP_ID = "e-cuti-kpknl-pekanbaru";
+const BASE_FIRESTORE_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data`;
 
 const DEFAULT_HOLIDAYS = new Set([
     "2025-01-01", "2025-01-27", "2025-01-29", "2025-03-29", "2025-03-31",
@@ -20,14 +23,8 @@ const DEFAULT_HOLIDAYS = new Set([
     "2026-12-25"
 ]);
 
-webpush.setVapidDetails(
-    "mailto:kpknlpekanbaru@kemenkeu.go.id",
-    VAPID_PUBLIC_KEY,
-    VAPID_PRIVATE_KEY
-);
-
-function getTodayWibISO() {
-    const wib = new Date(Date.now() + 7 * 3600 * 1000);
+function getWibDateISO(offsetDays = 0) {
+    const wib = new Date(Date.now() + 7 * 3600 * 1000 + offsetDays * 86400 * 1000);
     return wib.toISOString().slice(0, 10);
 }
 
@@ -37,66 +34,177 @@ function isWeekendWib(isoDate) {
     return dow === 0 || dow === 6;
 }
 
-async function fetchCustomHolidays() {
-    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/app_settings/global_config`;
+async function getFirebaseIdToken() {
+    if (!FIREBASE_API_KEY) return "";
     try {
-        const res = await fetch(url);
-        if (!res.ok) return {};
-        const json = await res.json();
-        const mapFields = json.fields?.customHolidays?.mapValue?.fields || {};
-        const result = {};
-        for (const [k, v] of Object.entries(mapFields)) {
-            result[k] = v.stringValue || "Libur";
+        const res = await fetch(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ returnSecureToken: true })
+            }
+        );
+        if (!res.ok) {
+            console.warn(`Peringatan: Anonymous Auth gagal (HTTP ${res.status}), mencoba akses publik...`);
+            return "";
         }
-        return result;
-    } catch (e) {
-        return {};
+        const data = await res.json();
+        return data.idToken || "";
+    } catch (err) {
+        console.warn("Peringatan: Gagal menghubungi Firebase Auth:", err.message);
+        return "";
     }
 }
 
-async function fetchCollection(col) {
-    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/${col}?pageSize=500`;
-    const res = await fetch(url);
-    if (!res.ok) return [];
+function fromFsVal(obj) {
+    if (!obj) return "";
+    if ("stringValue" in obj) return obj.stringValue;
+    if ("integerValue" in obj) return Number(obj.integerValue);
+    if ("doubleValue" in obj) return Number(obj.doubleValue);
+    if ("booleanValue" in obj) return Boolean(obj.booleanValue);
+    if ("nullValue" in obj) return null;
+    if ("arrayValue" in obj) return (obj.arrayValue.values || []).map(fromFsVal);
+    if ("mapValue" in obj) {
+        const res = {};
+        for (const [k, v] of Object.entries(obj.mapValue.fields || {})) {
+            res[k] = fromFsVal(v);
+        }
+        return res;
+    }
+    return "";
+}
+
+async function fetchGlobalConfig(idToken) {
+    const url = `${BASE_FIRESTORE_URL}/app_settings/global_config`;
+    try {
+        const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
+        const res = await fetch(url, { headers });
+        if (!res.ok) return { customHolidays: {}, vapidPublicKey: "" };
+        const json = await res.json();
+        const fields = json.fields || {};
+        const customHolidays = fromFsVal(fields.customHolidays) || {};
+        const vapidPublicKey = String(fromFsVal(fields.vapidPublicKey) || "").trim();
+        return { customHolidays, vapidPublicKey };
+    } catch (e) {
+        return { customHolidays: {}, vapidPublicKey: "" };
+    }
+}
+
+async function fetchCollection(col, idToken) {
+    const url = `${BASE_FIRESTORE_URL}/${col}?pageSize=500`;
+    const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+        console.error(`Gagal membaca koleksi Firestore '${col}': HTTP ${res.status}`);
+        return [];
+    }
     const json = await res.json();
     return (json.documents || []).map((doc) => {
         const obj = {};
         for (const [k, v] of Object.entries(doc.fields || {})) {
-            obj[k] = v.stringValue ?? v.integerValue ?? v.booleanValue ?? "";
+            obj[k] = fromFsVal(v);
+        }
+        if (!obj.id && doc.name) {
+            obj.id = doc.name.split("/").pop();
         }
         return obj;
     });
 }
 
-async function runReminderJob() {
-    const today = getTodayWibISO();
-    const wibHour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
-    const mode = wibHour < 12 ? "MASUK" : "PULANG";
+async function deleteExpiredSubscription(docId, idToken) {
+    if (!docId) return;
+    try {
+        const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
+        await fetch(`${BASE_FIRESTORE_URL}/push_subscriptions/${encodeURIComponent(docId)}`, {
+            method: "DELETE",
+            headers
+        });
+    } catch (e) {}
+}
 
-    const [users, absensi, rekap, shifts, subs, customHolidays] = await Promise.all([
-        fetchCollection("users_ppnpn"),
-        fetchCollection("absensi_harian"),
-        fetchCollection("pengajuan_cuti"),
-        fetchCollection("jadwal_shift_satpam"),
-        fetchCollection("push_subscriptions"),
-        fetchCustomHolidays()
+async function runReminderJob() {
+    const idToken = await getFirebaseIdToken();
+    const globalConfig = await fetchGlobalConfig(idToken);
+
+    if (!VAPID_PUBLIC_KEY && globalConfig.vapidPublicKey) {
+        VAPID_PUBLIC_KEY = globalConfig.vapidPublicKey;
+    }
+
+    if (
+        !VAPID_PUBLIC_KEY ||
+        !VAPID_PRIVATE_KEY ||
+        VAPID_PUBLIC_KEY.includes("ISI_VAPID") ||
+        VAPID_PRIVATE_KEY.includes("ISI_VAPID")
+    ) {
+        console.error("ERROR: VAPID_PUBLIC_KEY atau VAPID_PRIVATE_KEY belum diatur di GitHub Secrets!");
+        process.exit(1);
+    }
+
+    webpush.setVapidDetails(
+        "mailto:kpknlpekanbaru@kemenkeu.go.id",
+        VAPID_PUBLIC_KEY,
+        VAPID_PRIVATE_KEY
+    );
+
+    const today = getWibDateISO(0);
+    const yesterday = getWibDateISO(-1);
+    const wibHour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
+    const isMorningRun = wibHour < 12;
+
+    console.log(`Menjalankan Pengingat Push (${isMorningRun ? "PAGI" : "SORE"}) • Tanggal WIB: ${today} • Jam WIB: ${wibHour}:xx`);
+
+    const [users, absensi, rekap, shifts, subs] = await Promise.all([
+        fetchCollection("users_ppnpn", idToken),
+        fetchCollection("absensi_harian", idToken),
+        fetchCollection("pengajuan_cuti", idToken),
+        fetchCollection("jadwal_shift_satpam", idToken),
+        fetchCollection("push_subscriptions", idToken)
     ]);
 
-    const isHolidayOrWeekend = isWeekendWib(today) || DEFAULT_HOLIDAYS.has(today) || Boolean(customHolidays[today]);
+    console.log(`Data dimuat: ${users.length} pegawai, ${subs.length} perangkat terdaftar push.`);
+
+    const customHolidays = globalConfig.customHolidays || {};
+    const isHolidayOrWeekend =
+        isWeekendWib(today) || DEFAULT_HOLIDAYS.has(today) || Boolean(customHolidays[today]);
+
+    let sentCount = 0;
+    let skipCount = 0;
+    let failCount = 0;
 
     for (const sub of subs) {
-        if (!sub.subscriptionJson) continue;
+        if (!sub.subscriptionJson) {
+            skipCount++;
+            continue;
+        }
         const user = users.find((u) => u.id === sub.userId && u.status === "active");
-        if (!user) continue;
-
-        const isSatpam = String(user.jabatan || "").toLowerCase().includes("satpam");
-        if (isSatpam) {
-            const shiftRec = shifts.find((s) => s.userId === user.id && s.tanggal === today);
-            if (!shiftRec || shiftRec.shift === "OFF") continue;
-        } else if (isHolidayOrWeekend) {
+        if (!user) {
+            skipCount++;
             continue;
         }
 
+        const isSatpam = String(user.jabatan || "").toLowerCase().includes("satpam");
+
+        // 1. Cek apakah Satpam masih punya Shift Malam kemarin yang belum Absen Pulang (saat pengecekan pagi)
+        if (isSatpam && isMorningRun) {
+            const yesterdayShift = shifts.find((s) => s.userId === user.id && s.tanggal === yesterday);
+            const yesterdayRec = absensi.find((a) => a.userId === user.id && a.tanggal === yesterday);
+            if (yesterdayShift?.shift === "MALAM" && yesterdayRec?.jamMasuk && !yesterdayRec?.jamPulang) {
+                const delivered = await sendPushPayload(
+                    sub,
+                    user.nama,
+                    "Pengingat Absen Pulang Shift Malam • KPKNL Pekanbaru",
+                    `Halo ${user.nama}, jangan lupa melakukan Absen Pulang Shift Malam (${yesterday}).`,
+                    `out-malam-${user.id}-${yesterday}`,
+                    idToken
+                );
+                if (delivered) sentCount++;
+                else failCount++;
+                continue;
+            }
+        }
+
+        // 2. Lewati jika pegawai sedang Cuti yang disetujui atau Dinas Luar hari ini
         const onLeave = rekap.some(
             (r) =>
                 r.userId === user.id &&
@@ -104,30 +212,106 @@ async function runReminderJob() {
                 today >= r.tglMulai &&
                 today <= r.tglSelesai
         );
-        if (onLeave) continue;
+        if (onLeave) {
+            skipCount++;
+            continue;
+        }
 
         const rec = absensi.find((a) => a.userId === user.id && a.tanggal === today);
-        const needNotify = mode === "MASUK" ? !rec?.jamMasuk : Boolean(rec?.jamMasuk && !rec?.jamPulang);
-        if (!needNotify) continue;
+        let notifTitle = "";
+        let notifBody = "";
+        let notifTag = "";
 
-        const message =
-            mode === "MASUK"
-                ? `Halo ${user.nama}, Anda belum melakukan Absen Masuk hari ini.`
-                : `Halo ${user.nama}, jangan lupa melakukan Absen Pulang hari ini.`;
+        if (isSatpam) {
+            const shiftRec = shifts.find((s) => s.userId === user.id && s.tanggal === today);
+            const shiftToday = shiftRec?.shift || "OFF";
 
-        try {
-            await webpush.sendNotification(
-                JSON.parse(sub.subscriptionJson),
-                JSON.stringify({
-                    title: `Pengingat Absen ${mode === "MASUK" ? "Masuk" : "Pulang"} • KPKNL Pekanbaru`,
-                    body: message,
-                    url: "./index.html"
-                })
-            );
-            console.log(`Terkirim ke ${user.nama}`);
-        } catch (err) {
-            console.error(`Gagal kirim ke ${user.nama}:`, err.message);
+            if (shiftToday === "OFF") {
+                skipCount++;
+                continue;
+            }
+
+            if (isMorningRun) {
+                // Pagi (07:35 WIB): ingatkan Absen Masuk khusus Satpam Shift Pagi
+                if (shiftToday === "PAGI" && !rec?.jamMasuk) {
+                    notifTitle = "Pengingat Absen Masuk Shift Pagi • KPKNL Pekanbaru";
+                    notifBody = `Halo ${user.nama}, Anda belum melakukan Absen Masuk Shift Pagi hari ini.`;
+                    notifTag = `in-satpam-pagi-${user.id}-${today}`;
+                }
+            } else {
+                // Sore (17:30 WIB):
+                // - Jika Shift Malam: ingatkan Absen Masuk Shift Malam (18:00 WIB)
+                // - Jika Shift Pagi: ingatkan Absen Pulang Shift Pagi
+                if (shiftToday === "MALAM" && !rec?.jamMasuk) {
+                    notifTitle = "Pengingat Absen Masuk Shift Malam • KPKNL Pekanbaru";
+                    notifBody = `Halo ${user.nama}, 30 menit menjelang masuk Shift Malam (18:00 WIB) Anda belum melakukan Absen Masuk.`;
+                    notifTag = `in-satpam-malam-${user.id}-${today}`;
+                } else if (shiftToday === "PAGI" && rec?.jamMasuk && !rec?.jamPulang) {
+                    notifTitle = "Pengingat Absen Pulang Shift Pagi • KPKNL Pekanbaru";
+                    notifBody = `Halo ${user.nama}, jangan lupa melakukan Absen Pulang Shift Pagi hari ini.`;
+                    notifTag = `out-satpam-pagi-${user.id}-${today}`;
+                }
+            }
+        } else {
+            // Pegawai Non-Satpam (Senin-Jumat non-libur)
+            if (isHolidayOrWeekend) {
+                skipCount++;
+                continue;
+            }
+
+            if (isMorningRun) {
+                if (!rec?.jamMasuk) {
+                    notifTitle = "Pengingat Absen Masuk • KPKNL Pekanbaru";
+                    notifBody = `Halo ${user.nama}, Anda belum melakukan Absen Masuk hari ini. Segera lakukan presensi GPS sebelum pukul 08:00 WIB.`;
+                    notifTag = `in-reg-${user.id}-${today}`;
+                }
+            } else {
+                if (rec?.jamMasuk && !rec?.jamPulang) {
+                    notifTitle = "Pengingat Absen Pulang • KPKNL Pekanbaru";
+                    notifBody = `Halo ${user.nama}, jangan lupa melakukan Absen Pulang hari ini.`;
+                    notifTag = `out-reg-${user.id}-${today}`;
+                }
+            }
         }
+
+        if (!notifTitle) {
+            skipCount++;
+            continue;
+        }
+
+        const delivered = await sendPushPayload(sub, user.nama, notifTitle, notifBody, notifTag, idToken);
+        if (delivered) sentCount++;
+        else failCount++;
+    }
+
+    console.log(`Selesai • Terkirim: ${sentCount}, Dilewati: ${skipCount}, Gagal: ${failCount}`);
+}
+
+async function sendPushPayload(sub, nama, title, body, tag, idToken) {
+    try {
+        const parsedSub = JSON.parse(sub.subscriptionJson);
+        await webpush.sendNotification(
+            parsedSub,
+            JSON.stringify({
+                title,
+                body,
+                tag,
+                url: "./index.html"
+            }),
+            {
+                TTL: 3600,
+                urgency: "high"
+            }
+        );
+        console.log(`Terkirim ke ${nama}: ${title}`);
+        return true;
+    } catch (err) {
+        console.error(`Gagal kirim ke ${nama} (status ${err.statusCode || "-"}):`, err.message);
+        if (err.statusCode === 404 || err.statusCode === 410) {
+            console.log(`Menghapus token push kedaluwarsa untuk ${nama} (${sub.id})...`);
+            await deleteExpiredSubscription(sub.id, idToken);
+        }
+        return false;
     }
 }
 

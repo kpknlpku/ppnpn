@@ -13,7 +13,8 @@ self.addEventListener("push", (event) => {
     let payload = {
         title: "Pengingat Presensi GPS • KPKNL Pekanbaru",
         body: "Jangan lupa melakukan presensi GPS hari ini.",
-        url: "./index.html"
+        url: "./index.html",
+        tag: "kpknl-presensi-reminder"
     };
 
     if (event.data) {
@@ -22,7 +23,8 @@ self.addEventListener("push", (event) => {
             payload = {
                 title: parsed.notification?.title || parsed.title || payload.title,
                 body: parsed.notification?.body || parsed.body || payload.body,
-                url: parsed.data?.url || parsed.url || payload.url
+                url: parsed.data?.url || parsed.url || payload.url,
+                tag: parsed.tag || payload.tag
             };
         } catch (e) {
             payload.body = event.data.text() || payload.body;
@@ -32,9 +34,13 @@ self.addEventListener("push", (event) => {
     event.waitUntil(
         self.registration.showNotification(payload.title, {
             body: payload.body,
-            tag: "kpknl-presensi-reminder",
+            icon: "./icon-192.png",
+            badge: "./icon-192.png",
+            tag: payload.tag,
             renotify: true,
-            vibrate: [250, 120, 250],
+            requireInteraction: true,
+            silent: false,
+            vibrate: [500, 200, 500, 200, 800],
             data: { url: payload.url }
         })
     );
