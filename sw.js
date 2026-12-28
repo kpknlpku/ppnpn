@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-ppnpn-v3';
+const CACHE_NAME = 'absensi-ppnpn-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -40,16 +40,56 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request, { ignoreSearch: true });
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+      })
+  );
+});
+
+// Menangkap Web Push Notification saat aplikasi ditutup / berjalan di background
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'Absensi & E-Cuti PPNPN',
+    body: 'Ada pembaruan informasi absensi atau pengajuan cuti.',
+    url: './index.html'
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = { ...data, ...parsed };
+    } catch (e) {
+      data.body = event.data.text();
+    }
+  }
+
+  const options = {
+    body: data.body,
+    ...(data.icon && { icon: data.icon }),
+    ...(data.badge && { badge: data.badge }),
+    vibrate: [200, 100, 200],
+    data: { url: data.url || './index.html' }
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, options)
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './index.html';
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      if (clientList.length > 0) return clientList[0].focus();
-      return self.clients.openWindow('./index.html');
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      return self.clients.openWindow(targetUrl);
     })
   );
 });
