@@ -12,6 +12,8 @@ const PROJECT_ID = "e-cuti-kpknl-pekanbaru";
 const APP_ID = "e-cuti-kpknl-pekanbaru";
 const BASE_FIRESTORE_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data`;
 
+const DEFAULT_GCAL_HOLIDAY_ID = "id.indonesian#holiday@group.v.calendar.google.com";
+
 const DEFAULT_HOLIDAYS = new Set([
     "2025-01-01", "2025-01-27", "2025-01-29", "2025-03-29", "2025-03-31",
     "2025-04-01", "2025-04-18", "2025-05-01", "2025-05-12", "2025-05-29",
@@ -20,7 +22,11 @@ const DEFAULT_HOLIDAYS = new Set([
     "2026-01-01", "2026-01-16", "2026-02-17", "2026-03-19", "2026-03-20",
     "2026-03-21", "2026-04-03", "2026-05-01", "2026-05-14", "2026-05-27",
     "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25",
-    "2026-12-25"
+    "2026-12-25",
+    "2027-01-01", "2027-01-05", "2027-02-06", "2027-03-10", "2027-03-11",
+    "2027-03-26", "2027-03-28", "2027-04-07", "2027-05-01", "2027-05-06",
+    "2027-05-17", "2027-05-20", "2027-06-01", "2027-06-06", "2027-08-15",
+    "2027-08-17", "2027-12-25"
 ]);
 
 function getWibDateISO(offsetDays = 0) {
@@ -80,14 +86,70 @@ async function fetchGlobalConfig(idToken) {
     try {
         const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
         const res = await fetch(url, { headers });
-        if (!res.ok) return { customHolidays: {}, vapidPublicKey: "" };
+        if (!res.ok) return { customHolidays: {}, vapidPublicKey: "", gcalHolidayCalendarId: DEFAULT_GCAL_HOLIDAY_ID };
         const json = await res.json();
         const fields = json.fields || {};
         const customHolidays = fromFsVal(fields.customHolidays) || {};
         const vapidPublicKey = String(fromFsVal(fields.vapidPublicKey) || "").trim();
-        return { customHolidays, vapidPublicKey };
+        const gcalHolidayCalendarId = String(fromFsVal(fields.gcalHolidayCalendarId) || DEFAULT_GCAL_HOLIDAY_ID).trim();
+        return { customHolidays, vapidPublicKey, gcalHolidayCalendarId };
     } catch (e) {
-        return { customHolidays: {}, vapidPublicKey: "" };
+        return { customHolidays: {}, vapidPublicKey: "", gcalHolidayCalendarId: DEFAULT_GCAL_HOLIDAY_ID };
+    }
+}
+
+function parseIcsHolidayDates(icsText) {
+    const dates = new Set();
+    if (!icsText) return dates;
+    const unfolded = icsText.replace(/\r?\n[ \t]/g, "");
+    const events = unfolded.split("BEGIN:VEVENT").slice(1);
+    for (const rawEv of events) {
+        const startMatch = rawEv.match(/DTSTART(?:;[^:]*)?:(\d{8})/);
+        if (!startMatch) continue;
+        const sRaw = startMatch[1];
+        const sy = Number(sRaw.slice(0, 4));
+        const sm = Number(sRaw.slice(4, 6));
+        const sd = Number(sRaw.slice(6, 8));
+        const startUtc = Date.UTC(sy, sm - 1, sd);
+
+        let endUtc = startUtc + 86400 * 1000;
+        const endMatch = rawEv.match(/DTEND(?:;[^:]*)?:(\d{8})/);
+        if (endMatch) {
+            const eRaw = endMatch[1];
+            const ey = Number(eRaw.slice(0, 4));
+            const em = Number(eRaw.slice(4, 6));
+            const ed = Number(eRaw.slice(6, 8));
+            const parsedEnd = Date.UTC(ey, em - 1, ed);
+            if (parsedEnd > startUtc) endUtc = parsedEnd;
+        }
+
+        for (let cur = startUtc; cur < endUtc; cur += 86400 * 1000) {
+            dates.add(new Date(cur).toISOString().slice(0, 10));
+        }
+    }
+    return dates;
+}
+
+async function fetchGoogleCalendarIcsHolidays(calendarId) {
+    const targetId = (calendarId || DEFAULT_GCAL_HOLIDAY_ID).trim();
+    if (!targetId) return new Set();
+    const icsUrl = `https://calendar.google.com/calendar/ical/${encodeURIComponent(targetId)}/public/basic.ics`;
+    try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        const res = await fetch(icsUrl, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) {
+            console.warn(`Peringatan: Google Calendar ICS mengembalikan HTTP ${res.status}, memakai daftar libur bawaan.`);
+            return new Set();
+        }
+        const text = await res.text();
+        const parsed = parseIcsHolidayDates(text);
+        console.log(`Google Calendar (${targetId}): ${parsed.size} tanggal libur dimuat.`);
+        return parsed;
+    } catch (err) {
+        console.warn("Peringatan: Gagal memuat Google Calendar ICS (memakai daftar bawaan):", err.message);
+        return new Set();
     }
 }
 
@@ -186,8 +248,12 @@ async function runReminderJob() {
     console.log(`Data dimuat: ${users.length} pegawai, ${subs.length} perangkat terdaftar push.`);
 
     const customHolidays = globalConfig.customHolidays || {};
+    const gcalHolidays = await fetchGoogleCalendarIcsHolidays(globalConfig.gcalHolidayCalendarId);
     const isHolidayOrWeekend =
-        isWeekendWib(today) || DEFAULT_HOLIDAYS.has(today) || Boolean(customHolidays[today]);
+        isWeekendWib(today) ||
+        DEFAULT_HOLIDAYS.has(today) ||
+        Boolean(customHolidays[today]) ||
+        gcalHolidays.has(today);
 
     let sentCount = 0;
     let skipCount = 0;

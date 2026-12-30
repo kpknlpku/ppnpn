@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-ppnpn-v6';
+const CACHE_NAME = 'absensi-ppnpn-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',

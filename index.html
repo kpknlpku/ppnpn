@@ -1251,13 +1251,55 @@
                 </div>
 
                 <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3">
-                    <h4 class="text-sm font-extrabold text-amber-950">Tambah Tanggal Merah / Cuti Bersama Tambahan</h4>
-                    <div class="flex flex-wrap gap-2">
-                        <input type="date" id="input-libur-tanggal" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
-                        <input type="text" id="input-libur-keterangan" placeholder="Keterangan hari libur..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
-                        <button type="button" onclick="tambahTanggalMerahCustom()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
-                            + Tambah Libur
-                        </button>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-amber-950">Hari Libur Nasional & Cuti Bersama (2025–2027 + Google Calendar)</h4>
+                            <p class="text-xs text-amber-900/80">Tanggal merah nasional 2025–2027 sudah aktif otomatis. Hubungkan Google Calendar untuk menarik pembaruan Cuti Bersama & tahun-tahun berikutnya secara otomatis.</p>
+                        </div>
+                        <span id="gcal-sync-status" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-900">
+                            Kalender Bawaan 2025–2027 Aktif
+                        </span>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-white/90 border border-amber-200/90 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">ID Kalender Libur Google Calendar</label>
+                                <input type="text" id="set-gcal-calendar-id" placeholder="id.indonesian#holiday@group.v.calendar.google.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono bg-white outline-none focus:border-[#003366]">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Google Calendar API Key (Opsional)</label>
+                                <input type="text" id="set-gcal-api-key" placeholder="Kosongkan untuk memakai API Key Firebase bawaan..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono bg-white outline-none focus:border-[#003366]">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                                <input type="checkbox" id="set-gcal-auto-sync" checked class="w-4 h-4 rounded border-slate-300 text-[#003366] focus:ring-[#003366]">
+                                <span>Sinkronisasi otomatis setiap Admin membuka portal</span>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-import"></i>
+                                    <span>Impor .ics</span>
+                                    <input type="file" accept=".ics,text/calendar" onchange="importHolidaysFromIcsFile(event)" class="hidden">
+                                </label>
+                                <button type="button" id="btn-sync-gcal" onclick="syncGoogleCalendarHolidays(true)" class="px-3.5 py-1.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                                    <i id="icon-sync-gcal" class="fa-solid fa-calendar-check text-amber-300"></i>
+                                    <span>Sinkronkan Google Calendar</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <p class="text-xs font-bold text-amber-950 mb-1.5">Tambah Tanggal Merah / Cuti Bersama Manual:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <input type="date" id="input-libur-tanggal" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                            <input type="text" id="input-libur-keterangan" placeholder="Keterangan hari libur..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                            <button type="button" onclick="tambahTanggalMerahCustom()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
+                                + Tambah Libur
+                            </button>
+                        </div>
                     </div>
                     <div id="daftar-libur-custom-list" class="flex flex-wrap gap-2 pt-1"></div>
                 </div>
@@ -1963,6 +2005,8 @@
             }
         }
 
+        const DEFAULT_GCAL_HOLIDAY_ID = "id.indonesian#holiday@group.v.calendar.google.com";
+
         const DEFAULT_HOLIDAYS = {
             "2025-01-01": "Tahun Baru 2025 Masehi",
             "2025-01-27": "Isra Mikraj Nabi Muhammad SAW",
@@ -1995,7 +2039,24 @@
             "2026-06-16": "Tahun Baru Islam 1448 H",
             "2026-08-17": "Hari Kemerdekaan RI",
             "2026-08-25": "Maulid Nabi Muhammad SAW",
-            "2026-12-25": "Hari Raya Natal"
+            "2026-12-25": "Hari Raya Natal",
+            "2027-01-01": "Tahun Baru 2027 Masehi",
+            "2027-01-05": "Isra Mikraj Nabi Muhammad SAW",
+            "2027-02-06": "Tahun Baru Imlek 2578 Kongzili",
+            "2027-03-10": "Hari Raya Idul Fitri 1448 H",
+            "2027-03-11": "Hari Raya Idul Fitri 1448 H",
+            "2027-03-26": "Wafat Yesus Kristus",
+            "2027-03-28": "Hari Paskah (Kebangkitan Yesus Kristus)",
+            "2027-04-07": "Hari Suci Nyepi (Tahun Baru Saka 1949)",
+            "2027-05-01": "Hari Buruh Internasional",
+            "2027-05-06": "Kenaikan Yesus Kristus",
+            "2027-05-17": "Hari Raya Idul Adha 1448 H",
+            "2027-05-20": "Hari Raya Waisak 2571 BE",
+            "2027-06-01": "Hari Lahir Pancasila",
+            "2027-06-06": "Tahun Baru Islam 1449 H",
+            "2027-08-15": "Maulid Nabi Muhammad SAW",
+            "2027-08-17": "Hari Kemerdekaan RI",
+            "2027-12-25": "Hari Raya Natal"
         };
 
         const appState = {
@@ -2019,6 +2080,10 @@
                 officeLng: 101.4534672,
                 officeRadiusMeters: 1000,
                 vapidPublicKey: "",
+                gcalHolidayCalendarId: DEFAULT_GCAL_HOLIDAY_ID,
+                gcalApiKey: "",
+                gcalAutoSync: true,
+                gcalLastSyncAt: "",
                 customHolidays: {}
             },
             gpsState: {
@@ -2913,6 +2978,7 @@
                 syncKasubagSignerName();
                 saveLocalBackup();
                 syncWebPushSubscriptionToCloud(false);
+                maybeAutoSyncGoogleCalendarHolidays();
                 refreshAllActiveViews();
                 detectAndNotifyRealtimeChanges(prevRekapMap, isFirstSnapshot);
                 if (!silent) showToast("Data berhasil disinkronkan dari Cloud.", "success");
@@ -5710,6 +5776,11 @@
             setVal("set-office-lat", s.officeLat ?? 0.4803904);
             setVal("set-office-lng", s.officeLng ?? 101.4534672);
             setVal("set-office-radius", s.officeRadiusMeters ?? 1000);
+            setVal("set-gcal-calendar-id", s.gcalHolidayCalendarId || DEFAULT_GCAL_HOLIDAY_ID);
+            setVal("set-gcal-api-key", s.gcalApiKey || "");
+            const autoSyncEl = document.getElementById("set-gcal-auto-sync");
+            if (autoSyncEl) autoSyncEl.checked = s.gcalAutoSync !== false;
+            updateGcalSyncStatusBadge();
             previewLogoKopFromUrl(s.kopLogo || "");
             renderCustomHolidaysList();
         }
@@ -5821,6 +5892,202 @@
             }
         }
 
+        function updateGcalSyncStatusBadge(customMessage = "") {
+            const el = document.getElementById("gcal-sync-status");
+            if (!el) return;
+            if (customMessage) {
+                el.textContent = customMessage;
+                return;
+            }
+            const last = appState.settings.gcalLastSyncAt;
+            const totalCustom = Object.keys(appState.settings.customHolidays || {}).length;
+            if (last) {
+                try {
+                    const dt = new Date(last);
+                    const formatted = dt.toLocaleString("id-ID", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    });
+                    el.textContent = `Tersinkron: ${formatted} (${totalCustom} libur tambahan)`;
+                } catch (e) {
+                    el.textContent = `Tersinkron (${totalCustom} libur tambahan)`;
+                }
+            } else {
+                el.textContent = `Kalender Bawaan 2025–2027 Aktif (${totalCustom} tambahan)`;
+            }
+        }
+
+        function expandGoogleHolidayEvents(items) {
+            const extracted = {};
+            if (!Array.isArray(items)) return extracted;
+            for (const ev of items) {
+                if (!ev || ev.status === "cancelled") continue;
+                const summary = String(ev.summary || "").trim();
+                const startDate = ev.start?.date;
+                if (!summary || !startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) continue;
+
+                const [sy, sm, sd] = startDate.split("-").map(Number);
+                const startUtc = Date.UTC(sy, sm - 1, sd);
+                let endUtc = startUtc + 86400 * 1000;
+
+                const endDate = ev.end?.date;
+                if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+                    const [ey, em, ed] = endDate.split("-").map(Number);
+                    const parsedEnd = Date.UTC(ey, em - 1, ed);
+                    if (parsedEnd > startUtc) endUtc = parsedEnd;
+                }
+
+                for (let cur = startUtc; cur < endUtc; cur += 86400 * 1000) {
+                    const iso = new Date(cur).toISOString().slice(0, 10);
+                    extracted[iso] = summary;
+                }
+            }
+            return extracted;
+        }
+
+        async function syncGoogleCalendarHolidays(manual = false) {
+            const calInput = document.getElementById("set-gcal-calendar-id");
+            const keyInput = document.getElementById("set-gcal-api-key");
+            const calendarId = (calInput ? calInput.value : appState.settings.gcalHolidayCalendarId || DEFAULT_GCAL_HOLIDAY_ID).trim() || DEFAULT_GCAL_HOLIDAY_ID;
+            const apiKey = (keyInput ? keyInput.value : appState.settings.gcalApiKey || "").trim() || FIREBASE_CONFIG.apiKey;
+
+            const icon = document.getElementById("icon-sync-gcal");
+            if (icon) icon.classList.add("fa-spin");
+            if (manual) updateGcalSyncStatusBadge("Menghubungi Google Calendar...");
+
+            try {
+                const nowYear = ServerClock.wibParts().year || new Date().getFullYear();
+                const timeMin = `${nowYear}-01-01T00:00:00Z`;
+                const timeMax = `${nowYear + 2}-12-31T23:59:59Z`;
+                const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?key=${encodeURIComponent(apiKey)}&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
+
+                const res = await fetch(url, { method: "GET", cache: "no-store" });
+                if (!res.ok) {
+                    let errDetail = `HTTP ${res.status}`;
+                    try {
+                        const errJson = await res.json();
+                        if (errJson?.error?.message) errDetail = errJson.error.message;
+                    } catch (e) {}
+                    throw new Error(errDetail);
+                }
+
+                const data = await res.json();
+                const fetchedMap = expandGoogleHolidayEvents(data.items || []);
+                if (!appState.settings.customHolidays) appState.settings.customHolidays = {};
+
+                let addedCount = 0;
+                let updatedCount = 0;
+                for (const [iso, title] of Object.entries(fetchedMap)) {
+                    if (DEFAULT_HOLIDAYS[iso]) continue;
+                    if (!appState.settings.customHolidays[iso]) {
+                        appState.settings.customHolidays[iso] = title;
+                        addedCount++;
+                    } else if (appState.settings.customHolidays[iso] !== title) {
+                        appState.settings.customHolidays[iso] = title;
+                        updatedCount++;
+                    }
+                }
+
+                appState.settings.gcalHolidayCalendarId = calendarId;
+                if (keyInput) appState.settings.gcalApiKey = keyInput.value.trim();
+                appState.settings.gcalLastSyncAt = new Date().toISOString();
+
+                saveLocalBackup();
+                renderCustomHolidaysList();
+                updateGcalSyncStatusBadge();
+
+                if (appState.isAdmin) {
+                    await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
+                }
+
+                if (manual) {
+                    showToast(
+                        `Sinkronisasi Google Calendar berhasil (${Object.keys(fetchedMap).length} tanggal diperiksa, ${addedCount} baru, ${updatedCount} diperbarui).`,
+                        "success"
+                    );
+                }
+                return true;
+            } catch (err) {
+                if (manual) {
+                    updateGcalSyncStatusBadge("Gagal API Google Calendar — gunakan Impor .ics / daftar bawaan");
+                    showToast(
+                        `Gagal sinkron Google Calendar (${err.message}). Pastikan Google Calendar API aktif di Google Cloud Console atau gunakan tombol Impor .ics.`,
+                        "warning"
+                    );
+                }
+                return false;
+            } finally {
+                if (icon) icon.classList.remove("fa-spin");
+            }
+        }
+
+        function importHolidaysFromIcsFile(event) {
+            const file = event?.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const rawText = String(ev.target?.result || "");
+                    const unfolded = rawText.replace(/\r?\n[ \t]/g, "");
+                    const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
+                    if (!appState.settings.customHolidays) appState.settings.customHolidays = {};
+
+                    let importedCount = 0;
+                    for (const block of blocks) {
+                        const startMatch = block.match(/DTSTART(?:;[^:]*)?:(\d{8})/);
+                        const summaryMatch = block.match(/SUMMARY(?:;[^:]*)?:([^\r\n]+)/);
+                        if (!startMatch) continue;
+
+                        const sRaw = startMatch[1];
+                        const startUtc = Date.UTC(Number(sRaw.slice(0, 4)), Number(sRaw.slice(4, 6)) - 1, Number(sRaw.slice(6, 8)));
+                        let endUtc = startUtc + 86400 * 1000;
+                        const endMatch = block.match(/DTEND(?:;[^:]*)?:(\d{8})/);
+                        if (endMatch) {
+                            const eRaw = endMatch[1];
+                            const parsedEnd = Date.UTC(Number(eRaw.slice(0, 4)), Number(eRaw.slice(4, 6)) - 1, Number(eRaw.slice(6, 8)));
+                            if (parsedEnd > startUtc) endUtc = parsedEnd;
+                        }
+                        const title = summaryMatch
+                            ? summaryMatch[1].replace(/\\,/g, ",").replace(/\\;/g, ";").trim()
+                            : "Hari Libur Kalender";
+
+                        for (let cur = startUtc; cur < endUtc; cur += 86400 * 1000) {
+                            const iso = new Date(cur).toISOString().slice(0, 10);
+                            if (DEFAULT_HOLIDAYS[iso]) continue;
+                            appState.settings.customHolidays[iso] = title;
+                            importedCount++;
+                        }
+                    }
+
+                    renderCustomHolidaysList();
+                    updateGcalSyncStatusBadge(`Impor .ics selesai (${importedCount} tanggal ditambahkan)`);
+                    saveLocalBackup();
+                    if (appState.isAdmin) {
+                        await CloudBridge.setDoc("app_settings", "global_config", appState.settings);
+                    }
+                    showToast(`Berhasil mengimpor ${importedCount} tanggal libur dari file .ics!`, "success");
+                } catch (err) {
+                    showToast("File .ics tidak valid atau gagal dibaca.", "error");
+                } finally {
+                    event.target.value = "";
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function maybeAutoSyncGoogleCalendarHolidays() {
+            if (!appState.isAdmin) return;
+            if (appState.settings.gcalAutoSync === false) return;
+            const last = appState.settings.gcalLastSyncAt ? Date.parse(appState.settings.gcalLastSyncAt) : 0;
+            const twentyFourHoursMs = 24 * 3600 * 1000;
+            if (!last || Date.now() - last > twentyFourHoursMs) {
+                syncGoogleCalendarHolidays(false);
+            }
+        }
+
         async function saveAdminSettings(e) {
             e.preventDefault();
             appState.settings.kop1 = (document.getElementById("set-kop-1")?.value || "").trim();
@@ -5830,6 +6097,9 @@
             appState.settings.pejabatJabatan = (document.getElementById("set-pejabat-jabatan")?.value || "").trim();
             appState.settings.kopLogo = (document.getElementById("set-kop-logo-url")?.value || "").trim();
             appState.settings.vapidPublicKey = (document.getElementById("set-vapid-public-key")?.value || "").trim();
+            appState.settings.gcalHolidayCalendarId = (document.getElementById("set-gcal-calendar-id")?.value || "").trim() || DEFAULT_GCAL_HOLIDAY_ID;
+            appState.settings.gcalApiKey = (document.getElementById("set-gcal-api-key")?.value || "").trim();
+            appState.settings.gcalAutoSync = Boolean(document.getElementById("set-gcal-auto-sync")?.checked);
 
             const newAdminPin = (document.getElementById("set-admin-pin")?.value || "").trim();
             if (newAdminPin.length >= 4) {
